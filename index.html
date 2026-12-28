@@ -37,7 +37,7 @@ svg{width:100%;height:auto;display:block}#tl{cursor:crosshair;user-select:none}.
 .mask{position:fixed;inset:0;background:#0f172a99;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.dlg{background:#fff;border-radius:10px;padding:20px;width:620px;max-width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1d2733;color:#fff;padding:10px 20px;border-radius:20px;z-index:90;max-width:90vw}
 .spin{width:36px;height:36px;border:4px solid #cfe0e6;border-top-color:#0e7490;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
-#pk{position:fixed;left:-9999px;top:0;width:1px;height:1px;min-height:0;opacity:0}#pv{display:none}@media(max-width:700px){svg text{font-size:22px}main{padding:12px}h1{font-size:20px}.intro{padding:20px}input[type=search]{width:100%}}
+a{color:#155e75}.rec{text-align:center;align-items:stretch}.rec .big{font-size:72px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:#51606f}.rec.on .big{color:#a3360f}.lvl{height:14px;border-radius:7px;background:#e3e8ee;overflow:hidden}.lvl i{display:block;height:100%;width:2%;background:#0e7490}.lvl i.hot{background:#b91c1c}#pk{position:fixed;left:-9999px;top:0;width:1px;height:1px;min-height:0;opacity:0}#pv{display:none}@media(max-width:700px){svg text{font-size:22px}main{padding:12px}h1{font-size:20px}.intro{padding:20px}input[type=search]{width:100%}}
 @media print{@page{size:A4;margin:14mm}body{background:#fff}body>*:not(#pv){display:none!important}#pv{display:block}.rp{font-size:11pt}.rp h1{font-size:17pt}.rp h2{font-size:13pt;margin:12px 0 4px}.rp th{width:32%;background:#f3f5f8}.rp th,.rp td{border:1px solid #9aa7b4;padding:4px 8px}.rp tbody tr:last-child td{border-bottom:1px solid #9aa7b4}.rp svg,.rp table{break-inside:avoid}#ph{display:none}}
 </style></head><body>
 <header><b>異音分析系統</b><small id="ver"></small><span class="sp"></span><span id="hdr" class="row"></span></header>
@@ -156,7 +156,7 @@ function charts(P,R){const n=Math.min(600,P.tl.length),k=P.tl.length/n,tl=[];for
  const sp=(a,b)=>{const L=lowSpec(P.x,a,b),o=[];for(let f=10;f<400;f+=1){const i=Math.floor(f/L.df),j=Math.ceil((f+1)/L.df);let m=-200;for(let q=i;q<=j;q++)m=Math.max(m,L.L[q]);o.push(+m.toFixed(1))}return o};
  return{tl,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
 /* ---------- 共用工具（同消防、線上 SOP） ---------- */
-const APPVER='v0.1.3';
+const APPVER='v0.1.4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -312,6 +312,35 @@ async function decode(file){if(file.size>MAXMB*1048576)throw new Error('檔案�
  if(b.duration<1.5)throw new Error('聲音太短，至少要 2 秒');const n=Math.min(b.length,MAXSEC*FS),x=new Float32Array(n);
  for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/b.numberOfChannels}
  let mx=0;for(let i=0;i<n;i+=7){const v=Math.abs(x[i]);if(v>mx)mx=v}if(mx<1e-4)throw new Error('這個檔案沒有聲音');return x}
+/* ---------- 直接錄音（v0.1.4）：要求關閉回音消除、降噪、自動音量，存成未壓縮 WAV ---------- */
+const RECSEC=15,PRESEC=3;
+function wavFile(x,sr,name){const b=new DataView(new ArrayBuffer(44+x.length*2)),t=(o,q)=>{for(let i=0;i<q.length;i++)b.setUint8(o+i,q.charCodeAt(i))};t(0,'RIFF');b.setUint32(4,36+x.length*2,true);t(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);t(36,'data');b.setUint32(40,x.length*2,true);for(let i=0;i<x.length;i++)b.setInt16(44+i*2,Math.max(-32768,Math.min(32767,Math.round(x[i]*32767))),true);return new File([b.buffer],name,{type:'audio/wav'})}
+const stamp=()=>{const d=new Date();return ymd(d).replace(/-/g,'')+'_'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())};
+const recName=o=>['錄音',o.family,o.model,stamp()].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_-]+/gu,'')+'.wav';
+/* 回傳 {file,info}；取消回 null */
+async function record(o){const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('這個瀏覽器不支援錄音，請用 Safari、Edge 或 Chrome 開正式網址');
+ const ctx=new AC();ctx.resume().catch(()=>{});let st;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})}catch(e){ctx.close();throw new Error(e.name==='NotAllowedError'?'沒有麥克風權限。請在瀏覽器的網站設定允許麥克風，再試一次':e.name==='NotFoundError'?'找不到麥克風':'無法開啟麥克風（'+e.name+'）')}
+ const tr=st.getAudioTracks()[0],set=tr.getSettings?tr.getSettings():{};
+ return new Promise((res,rej)=>{const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg rec" role="dialog" aria-modal="true" aria-label="錄音"><h3 id="rt">準備錄音</h3><div class="big" id="rn">${PRESEC}</div><div class="lvl" aria-hidden="true"><i id="rl"></i></div><p id="rh">手機朝向聲音來源，保持距離，不要說話。</p><p class="hint">手不要靠近進氣口、聯軸器和風扇。</p><div class="row end"><button class="btn o" id="rc">取消</button></div></div>`;document.body.appendChild(m);
+  const sr=ctx.sampleRate,want=RECSEC*sr,pre=PRESEC*sr,A=new Float32Array(want),B=new Float32Array(want);let seen=0,n=0,done=false,t0=0,last=Date.now();
+  const src=ctx.createMediaStreamSource(st),pr=ctx.createScriptProcessor(4096,2,1),g=ctx.createGain();g.gain.value=0;
+  const end=(v,er)=>{if(done)return;done=true;clearInterval(wd);document.removeEventListener('visibilitychange',hid);pr.onaudioprocess=null;try{src.disconnect();pr.disconnect();g.disconnect()}catch(e){}st.getTracks().forEach(t=>t.stop());ctx.close().catch(()=>{});m.remove();er?rej(er):res(v)};
+  const hid=()=>{if(document.hidden)end(null,new Error('錄音時切換了畫面，已停止。請重錄一次'))};document.addEventListener('visibilitychange',hid);
+  const wd=setInterval(()=>{if(Date.now()-last>5000)end(null,new Error('麥克風沒有聲音進來，請重新整理後再試'))},1000);
+  tr.onended=()=>end(null,new Error('麥克風被中斷（可能有來電或其他 App 使用），請重錄一次'));
+  m.querySelector('#rc').onclick=()=>end(null);
+  pr.onaudioprocess=e=>{if(done)return;last=Date.now();const a=e.inputBuffer.getChannelData(0),b=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):a;let pk=0;for(let i=0;i<a.length;i++){const v=Math.max(Math.abs(a[i]),Math.abs(b[i]));if(v>pk)pk=v}
+   m.querySelector('#rl').style.width=Math.max(2,Math.min(100,(db(pk)+60)/60*100))+'%';m.querySelector('#rl').className=pk>.98?'hot':'';
+   if(seen<pre){seen+=a.length;m.querySelector('#rn').textContent=Math.max(1,Math.ceil((pre-seen)/sr));if(seen>=pre){t0=performance.now();m.querySelector('#rt').textContent='錄音中';m.querySelector('.rec').classList.add('on');m.querySelector('#rn').textContent=RECSEC}return}
+   const k=Math.min(a.length,want-n);A.set(k<a.length?a.subarray(0,k):a,n);B.set(k<b.length?b.subarray(0,k):b,n);n+=k;m.querySelector('#rn').textContent=Math.ceil((want-n)/sr);
+   if(n>=want){const el=(performance.now()-t0)/1000,rm=x=>{let q=0;for(const v of x)q+=v*v;return Math.sqrt(q/x.length)},ra=rm(A),rb=rm(B),x=rb>ra*1.5?B:A;let mx=0,cl=0;for(const v of x){const w=Math.abs(v);if(w>mx)mx=w;if(w>.985)cl++}
+    const off=k=>set[k]===false?'off':set[k]===true?'on':'?';
+    end({file:wavFile(x,sr,recName(o)),info:{sr,ec:off('echoCancellation'),ns:off('noiseSuppression'),agc:off('autoGainControl'),peak:+db(mx).toFixed(0),rms:+db(Math.max(ra,rb)).toFixed(0),clip:+(cl/x.length*100).toFixed(2),gap:el>RECSEC*1.06+.3}})}};
+  src.connect(pr);pr.connect(g);g.connect(ctx.destination)})}
+const recWarn=i=>[i.peak<-45?'聲音太小，請靠近一點重錄（保持安全距離）':'',i.clip>.05?'聲音太大破音，請拿遠一點重錄':'',i.gap?'錄音中間可能有中斷，建議重錄':'',i.ec==='on'?'這台裝置沒有關閉回音消除，聲音可能被過濾，建議改用相機錄影比對':''].filter(Boolean);
+const recText=i=>{const n={off:'已關閉',on:'沒有關閉',"?":'裝置沒有回報'};return`回音消除：${n[i.ec]}；降噪：${n[i.ns]}；自動音量：${n[i.agc]}`};
+async function shareFile(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){await navigator.share({files:[f],title:f.name});return}}catch(e){if(e.name==='AbortError')return}download(f.name,f)}
 const tick=()=>new Promise(r=>setTimeout(r,30));
 async function busy(t,fn){S.busy=t;render();await tick();try{return await fn()}finally{S.busy='';render()}}
 function run(P,c,seg,base){const r=analyse(P,c,seg,base);r.ch=charts(P,r);r.ver=APPVER;r.at=nowIso();r.manual=!!seg;return r}
@@ -320,16 +349,16 @@ async function loadVideo(c){if(isTrial()||S.urlId===c.id||!c.file)return;try{con
 async function needP(c){if(S.Pid===c.id&&S.P)return S.P;const f=isTrial()?S.trialFile:await getFile(c.id,c.file);S.P=prepare(await decode(f));S.Pid=c.id;return S.P}
 
 /* ---------- 新增案件 ---------- */
-const F={file:null,family:'R5',model:'',sn:'',cust:'',hzMode:'auto',vf:'',pump:'',poles:'',ref:'',note:''};
+const F={file:null,rec:null,family:'R5',model:'',sn:'',cust:'',hzMode:'auto',vf:'',pump:'',poles:'',ref:'',note:''};
 function readForm(){for(const k of['family','model','sn','cust','hzMode','vf','pump','poles','ref','note']){const e=$('#f_'+k);if(e)F[k]=e.value.trim()}}
 async function start(trial){readForm();if(!F.file)return alert('請先選影片或錄音檔。');if(!F.pump)return alert('請選「泵浦有沒有在轉」。看畫面判斷，不確定就選「不知道」。');
  if(!F.poles)return alert('請選「馬達極數」。馬達銘牌上有極數或轉速；還沒拿到就選「還沒查到銘牌」。');
  if(F.hzMode==='vf'&&!(+F.vf>=5&&+F.vf<=120))return alert('請輸入變頻器頻率（5～120 Hz）。');
- const file=F.file,base={app:'noise-case',v:1,family:F.family,model:F.model,sn:F.sn,cust:F.cust,hzMode:F.hzMode,vf:F.hzMode==='vf'?+F.vf:0,pump:F.pump,poles:+F.poles,ref:F.ref,note:F.note,date:today(),status:'new',ask:null,reply:'',insp:{},createdAt:nowIso(),createdBy:S.who?S.who.name:'試分析'};
+ const file=F.file,base={app:'noise-case',v:1,family:F.family,model:F.model,sn:F.sn,cust:F.cust,hzMode:F.hzMode,vf:F.hzMode==='vf'?+F.vf:0,pump:F.pump,poles:+F.poles,ref:F.ref,note:F.note,rec:F.rec,date:today(),status:'new',ask:null,reply:'',insp:{},createdAt:nowIso(),createdBy:S.who?S.who.name:'試分析'};
  await guard(async()=>{if(!trial)await ensureW();await busy('正在取出聲音並分析…',async()=>{const P=prepare(await decode(file)),r=run(P,base);
   if(trial){S.trial={...base,id:'試分析',file:file.name,r};S.trialFile=file;S.id='trial';S.P=P;S.Pid='試分析'}
   else{const id=await newId('NV','cases');const fn=await saveFile(id,file);const c=await save({...base,id,file:fn,r},2);S.id=c.id;S.P=P;S.Pid=c.id}
-  setUrl(S.id==='trial'?'試分析':S.id,file);S.view='res';Object.assign(F,{file:null,model:'',sn:'',cust:'',ref:'',note:'',pump:'',poles:'',vf:''})});if(!trial)toast('已存檔 '+S.id)})}
+  setUrl(S.id==='trial'?'試分析':S.id,file);S.view='res';Object.assign(F,{file:null,rec:null,model:'',sn:'',cust:'',ref:'',note:'',pump:'',poles:'',vf:''})});if(!trial)toast('已存檔 '+S.id)})}
 async function update(ch,min){const c=cur();if(isTrial()){Object.assign(S.trial,ch);render();return true}const ok=await guard(()=>save({...c,...ch},min||2));if(ok)render();return ok}
 async function redo(seg,base,extra){const c={...cur(),...(extra||{})};await guard(async()=>{const r=await busy('重新分析中…',async()=>run(await needP(cur()),c,seg,base));if(!await update({...(extra||{}),r}))return;toast('已更新分析結果')})}
 
@@ -352,7 +381,7 @@ function vList(){const L=Object.values(S.cases).filter(c=>!c.deleted).sort((a,b)
 function tbl(L){const q=S.q.toLowerCase().replace(/\s+/g,'');if(q)L=L.filter(c=>[c.id,c.family,c.model,c.sn,c.cust,c.ref,c.insp&&c.insp.cause,c.insp&&c.insp.note,c.r&&TYPES[c.r.type]&&TYPES[c.r.type].n,(STAT[c.status]||[''])[0]].join('|').toLowerCase().replace(/\s+/g,'').includes(q));
  if(!L.length)return`<p class="empty">${S.q?'找不到符合的案件':'還沒有案件。匯入第一支影片就會出現在這裡。'}</p>`;
  return`<table><thead><tr><th>案號</th><th>型號</th><th>客戶</th><th>初步判斷</th><th>實際原因</th><th>狀態</th></tr></thead><tbody>${L.map(c=>`<tr><td><button class="lnk" data-a="open" data-v="${esc(c.id)}">${esc(c.id)}</button></td><td>${esc([c.family,c.model].filter(Boolean).join(' '))}</td><td>${esc(c.cust||'—')}</td><td>${esc(c.r&&TYPES[c.r.type]?TYPES[c.r.type].n:'—')}</td><td>${c.insp&&c.insp.cause?`<b>${esc(c.insp.cause)}</b>`:'—'}</td><td>${tag(c)}</td></tr>`).join('')}</tbody></table>`}
-function formHtml(trial){return`<section class="card"><h2>${trial?'先試分析（不存檔）':'匯入新影片'}</h2><div class="cols"><div class="drop" id="drop"><b>${F.file?esc(F.file.name):'把影片或錄音拖到這裡'}</b><button class="btn" data-a="file">${F.file?'換一個檔案':'選擇檔案'}</button><span class="hint">${F.file?num(F.file.size/1048576)+' MB':'MP4、MOV、M4A、WAV，建議用原始檔'}</span></div>
+function formHtml(trial){return`<section class="card"><h2>${trial?'先試分析（不存檔）':'匯入新影片'}</h2><div class="cols"><div class="drop" id="drop"><b>${F.file?esc(F.file.name):'把影片或錄音拖到這裡'}</b><button class="btn" data-a="file">${F.file?'換一個檔案':'選擇檔案'}</button><span class="hint">${F.file?num(F.file.size/1048576)+' MB':'MP4、MOV、M4A、WAV，建議用原始檔'}</span><button class="btn o" data-a="rec">${F.rec?'重新錄音':'直接錄音 '+RECSEC+' 秒'}</button>${F.rec?`<button class="btn o" data-a="recsave">存下錄音檔</button><span class="hint">${esc(recText(F.rec))}</span>${recWarn(F.rec).map(w=>`<b class="miss">${esc(w)}</b>`).join('')}`:'<span class="hint">現場人員用；錄成未壓縮 WAV</span>'}</div>
  <div class="grid"><label class="f">機種<select id="f_family">${opt(FAMS,F.family)}</select></label><label class="f">型號<input id="f_model" list="mdl" value="${esc(F.model)}" placeholder="例：RA 0100 F"><datalist id="mdl">${mdl().map(m=>`<option value="${esc(m)}">`).join('')}</datalist></label>
  <label class="f">泵浦有沒有在轉（必填）<select id="f_pump"><option value="">看影片判斷，請選擇</option>${opt(PUMP,F.pump)}</select></label>
  <label class="f">馬達極數，看銘牌（必填）<select id="f_poles"><option value="">請選擇</option>${opt(POLES,F.poles)}</select></label>
@@ -369,8 +398,8 @@ function lvKpi(r,ed){const L=r.type==='loose',v=L?r.upk:r.up,t=L?'碰撞峰值':
 function vRes(){const c=cur();if(!c)return'';const r=c.r,T=TYPES[r.type]||TYPES.none,ed=canEdit()&&!shut(c),oc=r.cands.filter(q=>q[1]<=r.seg[0]+.3||q[0]>=r.seg[1]-.3),kv=(k,v,need)=>`<div class="kv"><span>${k}</span><b${v?'':need?' class="miss"':''}>${v?esc(v):need?'待補':'—'}</b></div>`;
  const hz=c.hzMode==='vf'?'變頻 '+c.vf+' Hz':c.hzMode==='auto'?(r.shaft?r.shaft.hz+' Hz（系統推估）':''):c.hzMode+' Hz';
  return`${head(c)}<button class="btn o" data-a="print">列印內部報告</button><button class="btn" data-a="goask">產生詢問文字</button></div>
- <div class="two"><div class="left"><section class="card"><h2>影片</h2><div id="vbox">${videoHtml(c)}</div><div class="row b3"><button class="btn o" data-a="fr" data-v="-1">上一格</button><button class="btn o" data-a="fr" data-v="1">下一格</button><button class="btn o" data-a="playseg" data-v="seg">重聽異音段</button><button class="btn o" data-a="playseg" data-v="base">聽正常段</button></div></section>
- <section class="card"><div class="row"><h2>基本資料</h2><span class="sp"></span>${ed?'<button class="btn o s" data-a="edit">修改</button>':''}</div>${kv('型號',c.model,1)}${kv('序號',c.sn,1)}${kv('泵浦有沒有在轉',c.pump==='unknown'?'':lab(PUMP,c.pump),1)}${kv('馬達極數',poleT(c),1)}${kv('電源',hz,1)}${isTrial()?'':kv('客戶',c.cust)+kv('訊息單／工單',c.ref)+kv('客戶描述',c.note)+kv('建立',c.date+'　'+(c.createdBy||''))}</section></div>
+ <div class="two"><div class="left"><section class="card"><h2>影片</h2><div id="vbox">${videoHtml(c)}</div><div class="row b3"><button class="btn o" data-a="fr" data-v="-1">上一格</button><button class="btn o" data-a="fr" data-v="1">下一格</button><button class="btn o" data-a="playseg" data-v="seg">重聽異音段</button><button class="btn o" data-a="playseg" data-v="base">聽正常段</button></div>${isTrial()&&c.rec?'<button class="btn o" data-a="trialsave">存下錄音檔</button><p class="hint">試分析不會存檔。要留紀錄，請把錄音存到 86_異音分析 的「待匯入」，再到電腦匯入。</p>':''}</section>
+ <section class="card"><div class="row"><h2>基本資料</h2><span class="sp"></span>${ed?'<button class="btn o s" data-a="edit">修改</button>':''}</div>${kv('型號',c.model,1)}${kv('序號',c.sn,1)}${kv('泵浦有沒有在轉',c.pump==='unknown'?'':lab(PUMP,c.pump),1)}${kv('馬達極數',poleT(c),1)}${kv('電源',hz,1)}${isTrial()?'':kv('客戶',c.cust)+kv('訊息單／工單',c.ref)+kv('客戶描述',c.note)+(c.rec?kv('錄音方式','網頁直接錄音（WAV）'):'')+kv('建立',c.date+'　'+(c.createdBy||''))}</section></div>
  <div class="right"><section class="card"><div class="row"><h2>聲音時間軸</h2>${ed?`<span class="hint">在圖上拖曳，重新選</span><span class="seg" role="group"><button data-a="sel" data-v="seg" aria-pressed="${S.sel==='seg'}">異音段</button><button data-a="sel" data-v="base" aria-pressed="${S.sel==='base'}">正常段</button></span>`:''}</div>${tlSvg(r)}<div class="lg"><span><i style="background:#ffd3b5;border-color:#a3360f"></i>異音段 ${num(r.seg[0])}～${num(r.seg[1])} 秒（${r.manual?'人工選擇':'系統找到'}）</span>${r.base?`<span><i style="background:#d3e3fb;border-color:#1f4e79"></i>正常段 ${num(r.base[0])}～${num(r.base[1])} 秒</span>`:''}</div>
  ${ed&&(oc.length||r.manual)?`<div class="row">${oc.length?'<span class="hint">其他可疑時段</span>':''}${oc.map(q=>`<button class="btn o s" data-a="cand" data-v="${q[0]},${q[1]}">${num(q[0])}～${num(q[1])} 秒</button>`).join('')}${r.manual?'<button class="btn o s" data-a="auto">恢復自動</button>':''}</div>`:''}</section>
  <div class="kpi"><div><span>推估馬達轉速</span><b>${r.shaft?r.shaft.rpm+' rpm':'聽不出來'}</b><small>${r.shaft?esc(r.shaft.name)+'，依'+esc(r.shaft.from):'請補電源頻率'}</small></div><div><span>敲擊規律</span><b class="${r.type==='none'?'':'hot'}">${r.per===1?'每轉 1 次':r.per?'每轉 '+r.per+' 次':r.type==='peri'?'每秒 '+num(r.topf)+' 次':r.type==='loose'?'不規則':'沒有'}</b><small>${r.gap?'間隔 '+r.gap+' 毫秒':r.type==='loose'?'間隔不固定':'—'}</small></div>${lvKpi(r,ed)}</div>
@@ -401,7 +430,7 @@ function keepDraft(c){if(DR.id!==c.id){DR.id=c.id;DR.v={}}for(const[k,v]of Objec
 document.addEventListener('input',e=>{if(S.view==='ask'&&/^(reply|i_\w+)$/.test(e.target.id))DR.v[e.target.id]=e.target.value});
 window.addEventListener('beforeunload',e=>{if(Object.keys(DR.v).length)e.preventDefault()});
 async function hydrate(c){for(const i of document.querySelectorAll('img[data-f]'))try{i.src=URL.createObjectURL(await getFile(c.id,i.dataset.f))}catch(e){i.alt='找不到照片'}}
-function bindDrop(){const d=$('#drop');if(!d)return;d.ondragover=e=>{e.preventDefault();d.classList.add('on')};d.ondragleave=()=>d.classList.remove('on');d.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){readForm();F.file=f;render()}};
+function bindDrop(){const d=$('#drop');if(!d)return;d.ondragover=e=>{e.preventDefault();d.classList.add('on')};d.ondragleave=()=>d.classList.remove('on');d.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){readForm();F.file=f;F.rec=null;render()}};
  const h=$('#f_hzMode');if(h)h.onchange=()=>{$('#vfw').hidden=h.value!=='vf'}}
 function bindTl(c){const s=$('#tl');if(!s)return;const r=c.r,ed=canEdit()&&!shut(c),T=e=>{const b=s.getBoundingClientRect();return Math.max(0,Math.min(r.dur,(e.clientX-b.left)/b.width*r.dur))};let a=null;
  s.style.touchAction='pan-y';s.onpointerdown=e=>{a=T(e);s.setPointerCapture(e.pointerId)};
@@ -421,7 +450,9 @@ const ACT={
  trialon(){S.trialMode=true;render()},
  nav(v){S.view=v;render();scrollTo(0,0)},
  open(v){S.id=v;S.view='res';S.sel='seg';render();scrollTo(0,0)},
- async file(){readForm();const[f]=await pickFiles('video/*,audio/*');if(f){F.file=f;render()}},
+ async file(){readForm();const[f]=await pickFiles('video/*,audio/*');if(f){F.file=f;F.rec=null;render()}},
+ async rec(){readForm();await guard(async()=>{const r=await record(F);if(!r)return;readForm();F.file=r.file;F.rec=r.info;render();toast('錄好了，請確認後按「開始分析」')})},
+ recsave:()=>shareFile(F.file),trialsave:()=>shareFile(S.trialFile),
  start:()=>start(false),trial:()=>start(true),
  fr(v){const e=$('#v');if(!e)return;e.pause();stopAt=0;e.currentTime=Math.max(0,e.currentTime+(+v)/30)},
  playseg(v){const e=$('#v'),q=cur().r[v];if(!e||!q)return;e.currentTime=q[0];stopAt=q[1];e.play().catch(()=>toast('這個影片無法播放'))},
