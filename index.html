@@ -120,6 +120,30 @@ function polePass(P,f0,poles){const[a,b]=P.run,d=24,y=pass(P.x.subarray(Math.flo
  let M=0,mp=0;for(const c of[100,120]){const k=near(q,c,.5),u=k.v/bg(c);if(u>mp){mp=u;M=k.f}}if(mp<2.5)return null;
  const H=[];for(let h=2;h*f0<750;h++)H.push([h,bg(h*f0)]);let best=null;for(let f=f0-.3;f<=f0+.3;f+=.002){let v=0;for(const[h,g]of H)if(Math.abs(h*f-M*Math.round(h*f/M))>.5)v+=Math.min(12,at(h*f)/g);if(!best||v>best.v)best={f,v}}
  return{mains:M,f:best.f,pp:M-poles*best.f}}
+/* v0.1.6 單音：持續（全程平均）或間歇（短時間很突出）。share＝占 300～10000 Hz 能量的比例，p＝高出附近幾 dB */
+function tones(P,a,b,fr){const N=8192,df=FS/N,h=Math.max(N/2,Math.floor((b-a)*FS/900)),F=[];for(let i=Math.floor(a*FS);i+N<=Math.min(P.x.length,b*FS);i+=h)F.push(spec(P.x.subarray(i,i+N),FS,1).a.map(v=>v*v));if(F.length<8)return null;
+ const K0=Math.floor(300/df),K1=Math.floor(10000/df),avg=L=>{const o=new Float64Array(N/2);for(const q of L)for(let k=0;k<K1+400;k++)o[k]+=q[k]/L.length;return o};
+ const tot=A=>{let t=0;for(let k=K0;k<K1;k++)t+=A[k];return t||1e-20},pro=(A,k)=>{const w=Math.max(15,Math.round(k*.12));return 10*Math.log10(A[k]/(med(A.subarray(k-w,k+w))||1e-20)+1e-9)};
+ const at=(A,t,k)=>{let i=k;for(let j=k-2;j<=k+2;j++)if(A[j]>A[i])i=j;return{k:i,share:(A[i-1]+A[i]+A[i+1])/t,p:pro(A,i)}};
+ const top=(A,f0)=>{const t=tot(A);let m=0;for(let k=Math.floor(f0/df);k<K1;k++)if(!m||A[k]>A[m])m=k;return at(A,t,m)};
+ const W=[];for(let i=0;i+6<=F.length;i+=3)W.push(avg(F.slice(i,i+6)));const sec=i=>a+i*3*h/FS,A=avg(F),dt=3*h/FS;
+ const fin=(X,k)=>{const x=Math.log(X[k-1]+1e-30),y=Math.log(X[k]+1e-30),z=Math.log(X[k+1]+1e-30),q=(x-z)/(2*(x-2*y+z)||1);return(k+Math.max(-.5,Math.min(.5,q)))*df};
+ const c=top(A,400);if(c.p>=12&&c.share>=.15){const on=W.filter(w=>{const q=at(w,tot(w),c.k);return q.share>=.08&&q.p>=10}).length/W.length;if(on>=.6){const o={f:fin(A,c.k),p:c.p,share:c.share,cont:true,on};
+   /* 齒輪嚙合：頻率是轉速整數倍，兩側各差一個轉速都有旁波 */
+   if(fr){const D=Math.min(b-a,20),z=pass(pass(P.x.subarray(Math.floor(a*FS),Math.floor((a+D)*FS)),FS,Math.max(150,o.f-300),true),FS,Math.min(11000,o.f+300),false),Q=spec(z,FS,1),m=near(Q,o.f,4),sb=d=>{const q=near(Q,m.f+d,.35),g=med(Q.a.subarray(Math.floor((m.f+d-8)/Q.df),Math.ceil((m.f+d+8)/Q.df)))||1e-12;return q.v>=m.v*.05&&q.v>g*6?q.f:0},u=sb(fr),l=sb(-fr),n=u&&l?m.f/((u-l)/2):0;
+    if(n>8&&Math.abs(n-Math.round(n))<=.08){o.gear=Math.round(n);o.f=m.f}}return o}}
+ const G=[];W.forEach((w,i)=>{const q=top(w,1500);if(q.p<18||q.share<.3)return;const f=fin(w,q.k);let g=G.find(v=>Math.abs(v.f/f-1)<.015);if(!g)G.push(g={f,i:[],m:0,b:0});g.i.push(i);if(q.share>g.m){g.m=q.share;g.b=i;g.p=q.p}});
+ const g=G.sort((x,y)=>y.i.length-x.i.length)[0];if(!g||g.i.length*dt<.7)return null;let i0=g.b,i1=g.b;while(g.i.includes(i0-1))i0--;while(g.i.includes(i1+1))i1++;return{f:g.f,p:g.p,share:g.m,cont:false,on:g.i.length/W.length,seg:[sec(i0),Math.min(b,sec(i1)+6*h/FS)]}}
+/* 電磁聲：2 倍電源頻率比其他低頻都大很多 */
+function humOf(ls,hzMode,vf){const C=hzMode==='50'?[100]:hzMode==='60'?[120]:hzMode==='vf'&&vf>0?[2*vf]:[100,120];let o=null;for(const M of C){let k=Math.floor((M-.6)/ls.df);for(let i=k;i*ls.df<=M+.6;i++)if(ls.L[i]>ls.L[k])k=i;let r=-300;for(let i=Math.ceil(15/ls.df);i*ls.df<700;i++){const f=i*ls.df,m=Math.round(f/M);if(m>=1&&Math.abs(f-m*M)<2.5)continue;if(ls.L[i]>r)r=ls.L[i]}const d=ls.L[k]-r;if(ls.p[k]>=20&&d>=10&&(!o||d>o.d))o={f:M,d}}return o}
+/* 中途變大聲：比較安靜時高 8 dB 以上，連續 1.5 秒以上，而且看得到開始的時間 */
+function riseOf(P){let[a,b]=P.run;if(a>.5)a+=3;if(b-a<5)return null;let o=null;for(const q of['hi','mid']){const L=[];for(let t=a;t+.5<=b;t+=.25)L.push(db(med(cut(P.E[q],EFS,t,t+.5))));const z=Float64Array.from(L).sort(),b0=z[Math.floor(z.length*.1)];
+  for(let i=0;i<L.length;i++)if(L[i]>b0+8){let j=i;while(j<L.length&&L[j]>b0+6.5)j++;if(i>=6&&(j-i)>=6&&(j>=L.length-1||L[i-5]<=b0+3.5)){const d=med(L.slice(i,j))-b0;if(!o||d>o.d)o={q,d,t:a+i*.25,e:Math.min(b,a+j*.25+.25),slow:L[i-5]>b0+3.5}}i=j}
+  /* 慢慢變大：整段接近一直線往上 */
+  if(!o){const n=L.length;let sx=0,sy=0,xy=0,xx=0,yy=0;for(let i=0;i<n;i++){sx+=i;sy+=L[i];xy+=i*L[i];xx+=i*i;yy+=L[i]**2}const c=xy-sx*sy/n,vx=xx-sx*sx/n,vy=yy-sy*sy/n,d=c/vx*(n-1);if(d>=6.5&&c*c/vx/vy>=.85)o={q,d,t:a+(b-a)*.6,e:b,slow:true}}}return o}
+/* 長間隔敲擊：每 0.8～10 秒一下，至少 4 下、間隔差 5% 以內、整段都有 */
+function rareOf(P){let[a,b]=P.run;if(a>.5)a+=3;if(b-a<5)return null;let o=null;for(const q of['hi','mid']){const e=flat(cut(P.E[q],EFS,a,b)),m=med(e)||1e-9,H=[];for(let i=0;i<e.length;i++)if(e[i]>3*m){let k=i;const s=i;while(i<e.length&&i-s<500){if(e[i]>e[k])k=i;i++}H.push({t:a+k/EFS,v:e[k]/m})}
+  if(H.length<4||H.length>60)continue;const S=[...H].sort((x,y)=>y.v-x.v);for(let n=4;n<=Math.min(S.length,30);n++){if(S[n]&&S[n].v>S[n-1].v*.7)continue;const t=S.slice(0,n).map(v=>v.t).sort((x,y)=>x-y),T=(t[n-1]-t[0])/(n-1);if(T<.8||T>10||t[0]-a>T*1.1||b-t[n-1]>T*1.1)continue;let w=0;for(let i=1;i<n;i++)w=Math.max(w,Math.abs(t[i]-t[i-1]-T));if(w<=T*.05&&(!o||n>o.n))o={q,t:T,n,w,at:t}}}return o}
 /* 自動找異音候選段 */
 function candidates(P,fr){const[ra,rb]=P.run,W=2,S=.25,L=[];for(let t=ra;t+W<=rb+.01;t+=S){const h=hits(P,t,t+W,fr);if(!h.length)continue;const g=h[0];L.push({a:t,b:t+W,cv:g.cv,lv:g.level,per:fr?Math.max(g.d[0],g.d[1]*.9,g.d[2]*.9):0,bg:g.bg})}
  if(!L.length)return[];const mc=med(L.map(q=>q.cv)),ml=med(L.map(q=>q.lv));
@@ -135,14 +159,23 @@ const TYPES={
  peri:{n:'固定間隔、但跟轉速不成整數倍',s:'較像軸承或其他轉速的零件，要有軸承型號才能確認',c:[['軸承','用手轉檢查間隙和異音','中低'],['旁邊的設備','停下旁邊設備再錄一次','低']]},
  loose:{n:'不規則的間歇碰撞',s:'較像有零件鬆動或互相碰觸',c:[['風扇與止付螺絲','軸上磨痕、葉片和風扇罩摩擦痕','中低'],['風扇罩、護罩、外掛件','固定螺絲是否鬆動','中低'],['聯軸器','間隙、彈性體','低']]},
  slow:{n:'週期性的喀拉聲，每隔一段時間一串',s:'週期比轉一圈慢很多，較像負載或轉速起伏，帶動有間隙的零件作響',c:[['聯軸器、齒輪的間隙','彈性體、鍵、輪轂、齒輪背隙','中低'],['負載或控制的起伏','閥門、氣鎮、變頻器輸出、進氣是否週期變化','中低'],['旁邊轉速相近的設備','兩台轉速接近會產生忽大忽小，逐台停機比對','低']]},
- none:{n:'沒有找到明顯的敲擊特徵',s:'不代表機器正常，建議補錄或補資料',c:[['人耳聽得到但系統沒找到','請相信耳朵：在時間軸選出那一段，並寫在客戶描述','—'],['重新錄音','馬達側、泵浦側各錄 15 秒，錄音時不要說話','—'],['和同型號正常機比對','用聲音庫的錄音','—']]}};
+ half:{n:'每 2 轉一次的規律敲擊',s:'較像間隙或鬆動；也可能是極數填錯，請先核對銘牌',c:[['聯軸器、鍵和輪轂','間隙、磨損、固定螺絲','中低'],['軸承座、底座','鬆動、配合間隙、底腳螺絲','低'],['馬達極數','核對銘牌的極數和額定轉速','—']]},
+ gear:{n:'固定音高，而且跟著轉速忽大忽小',s:'音高是轉速的整數倍，較像齒輪嚙合，也可能是轉子齒形或風扇葉片通過；要有齒數才能確認',c:[['同步齒輪或齒輪箱','齒面磨損、背隙、偏心；用齒數核對倍數','中低'],['齒輪油','油位、油色、金屬屑','中低'],['風扇、轉子','葉片數或齒形數是否等於這個倍數','低']]},
+ rare:{n:'間隔很長的規律敲擊',s:'間隔比轉一圈長很多，較像閥門、控制或排液動作，不像轉動零件',c:[['閥門、電磁閥','開關動作的時間跟聲音對不對得上','中低'],['控制或程序的週期動作','控制器時間設定、週期性進氣或排液','中低'],['旁邊的設備','停下旁邊設備再錄一次','低']]},
+ tone:{n:'有明顯的單一音高，不一定異常',s:'正常機器也可能有固定音高，要跟同型號正常機比對才能確定異常',c:[['風扇、冷卻風道','清潔、風扇罩、擋住出風口的東西','中低'],['軸承、軸封、碰觸','潤滑、摩擦痕、溫度','低'],['馬達和變頻器','馬達槽音、變頻器切換頻率；改變 Hz 看音高有沒有跟著變','低']]},
+ hum:{n:'電磁嗡聲特別大，不一定異常',s:'正常馬達也有一點，這支影片裡比其他低頻聲大很多',c:[['電源','三相電壓和電流是否平衡、有沒有缺相','中低'],['馬達','鐵心或接線盒鬆動、氣隙不均；斷電瞬間應立刻消失','中低'],['底座、外殼共振','停機並斷電後，檢查底腳和外罩螺絲有沒有鬆','低']]},
+ rise:{n:'影片中途聲音明顯變大',s:'手機靠近機器或轉方向也會這樣，請先看畫面確認手機有沒有移動',c:[['手機移動','畫面有移動就先固定位置重錄','—'],['漏氣、進氣或排氣','接頭、氣鎮閥、排氣濾芯；查當下有沒有開閥','中低'],['負載變化','入口壓力、馬達電流有沒有跟著變','中低']]},
+ none:{n:'沒有找到明顯的異音特徵',s:'不代表機器正常，建議補錄或補資料',c:[['人耳聽得到但系統沒找到','請相信耳朵：在時間軸選出那一段，並寫在客戶描述','—'],['重新錄音','馬達側、泵浦側各錄 15 秒，錄音時不要說話','—'],['全程都一樣的嘶聲或隆隆聲','軟體只聽一支影片無法判斷，要跟同型號正常機的錄音比對','—']]}};
 const BYFAM={R5:{rev1:[['葉片','卡住、缺角、裂痕，以及轉子槽狀況','中低'],['聯軸器','磨損、間隙、鍵和輪轂','中低'],['軸承','用手轉檢查間隙和異音','低']],vane:[['葉片與汽缸','葉片磨損、汽缸壁震紋','中低'],['油','油位、油色、是否混入液體','中低'],['軸承','用手轉檢查間隙和異音','低']]},
  COBRA:{rev1:[['聯軸器','磨損、間隙、鍵和輪轂','中低'],['螺桿轉子','積垢、碰觸痕跡','中低'],['同步齒輪、軸承','齒面、間隙、齒輪油','低']],vane:[['同步齒輪','齒面磨損、齒輪油狀況','中低'],['螺桿轉子','積垢、碰觸痕跡','中低'],['軸承','用手轉檢查間隙和異音','低']]},
  MINK:{rev1:[['爪式轉子','碰觸痕跡、異物','中低'],['聯軸器','磨損、間隙、鍵和輪轂','中低'],['同步齒輪、軸承','齒面、間隙、齒輪油','低']],vane:[['爪式轉子','間隙、碰觸痕跡、積垢','中低'],['同步齒輪','齒面磨損、齒輪油狀況','中低'],['軸承','用手轉檢查間隙和異音','低']]}};
+const num1=v=>(+v).toFixed(1).replace(/\.0$/,'');
 /* 主要分析：m＝{family,pump,hzMode,vf,poles}，seg、base 沒給就自動找 */
-function analyse(P,m,seg,base){const[ra,rb]=P.run;const notes=[];
+function analyse(P,m,seg,base){const spin=m.pump==='yes'||m.pump==='unknown';
+ /* 前面（或後面）比較小聲，但聽得到同樣的轉速 → 機器本來就在轉，是聲音變大，不是啟動 */
+ if(spin&&!P.run2){P.run2=1;const[a,b]=P.run,q=(u,v)=>v-u>=2?findShaft(lowSpec(P.x,u,v),m.hzMode,m.vf,m.poles):null,h=q(a,b),h0=q(0,a),h1=q(b,P.dur),ok=x=>h&&x&&h.ok&&x.ok&&x.hits>=5&&Math.abs(x.f-h.f)<=.15;P.run=[ok(h0)?0:a,ok(h1)?P.dur:b]}
+ const[ra,rb]=P.run;const notes=[];
  const ls=lowSpec(P.x,ra,rb);let sh=findShaft(ls,m.hzMode,m.vf,m.poles),mains=[100,120].map(f=>({f,p:Math.max(...ls.p.subarray(Math.floor((f-.4)/ls.df),Math.ceil((f+.4)/ls.df)+1))})).sort((a,b)=>b.p-a.p)[0];
- const spin=m.pump==='yes'||m.pump==='unknown';
  let cs=candidates(P,sh.ok?sh.f:0);
  /* 頻譜不夠確定時，用敲擊間隔再確認一次轉速 */
  const refine=(a,b)=>{const e=cut(P.E.hi,EFS,a,b);if(e.length<EFS)return null;const q=envSpec(flat(e));let r=null;for(const z of sh.alt){const lo=z.sy*.94,hi=z.sy;for(let f=lo;f<=hi;f+=.02){let s=0;for(let h=1;h<=4;h++)s+=near(q,f*h,.1).v;if(!r||s>r.s)r={f,s,name:z.name,hz:z.hz}}}return r};
@@ -155,13 +188,15 @@ function analyse(P,m,seg,base){const[ra,rb]=P.run;const notes=[];
  if(m.pump==='no')type='nodrive';else if(m.pump==='stop')type='stop';
  else if(g){const d=g.d,mx=Math.max(d[0],d[1],d[2],d[3]),thr=Math.max(.2,g.bg*3.2);
   const sta=f=>{g.st=steady(P,g.k,s[0],s[1],f);return g.st>=.14},k1=d.indexOf(mx)+1;
-  if(sh.ok&&d[0]>=thr&&d[0]>=d[2]*.75&&sta(sh.f)){type='rev1';per=1}
+  const he=sh.ok?envSpec(flat(cut(P.E[g.k],EFS,s[0],s[1]))):null,hw=Math.max(.35,1/(s[1]-s[0])),h5=he?Math.min(near(he,sh.f*.5,hw).v,near(he,sh.f*1.5,hw).v):0;
+  if(h5>=thr*.8&&h5>=mx*.45&&sta(sh.f*.5)){type='half';per=.5}
+  else if(sh.ok&&d[0]>=thr&&d[0]>=d[2]*.75&&sta(sh.f)){type='rev1';per=1}
   else if(sh.ok&&mx>=thr&&k1>1&&sta(sh.f*k1)){type='vane';per=k1}
   else if(g.top.v>=Math.max(.28,g.bg*4.5)&&g.top.f>12&&(s[1]-s[0])>=1.8&&sta(g.top.f)){type='peri';per=0}
   else if(H[0].cv>Math.max(.35,(B[0]?B[0].cv:.2)*1.5)&&H[0].crest>2.5)type='loose'}
  if(type==='loose')notes.push('人聲、手機碰撞也會有這種特徵，請先重聽這一段確認');
  if(s[1]-s[0]<1.5)notes.push('選的時間太短（建議 2 秒以上）');
- if(P.dur<10)notes.push('影片只有 '+P.dur.toFixed(1)+' 秒，建議 15 秒以上');
+ if(P.dur<10)notes.push('影片只有 '+P.dur.toFixed(1)+' 秒，建議 15 秒以上'+(rb-ra<6?'；太短，查不出每隔幾秒一次的聲音':''));
  if(spin&&!sh.ok){const o=+m.poles?[4,2,6].filter(q=>q!==+m.poles).find(q=>findShaft(ls,m.hzMode,m.vf,q).ok):0;notes.push(o?'照 '+m.poles+' 極找不到轉速，但聲音跟 '+o+' 極較吻合，請再核對銘牌極數':m.hzMode==='auto'?'聽不出明確的轉速，請填電源頻率或變頻 Hz':'聽不出明確的轉速，請核對電源頻率和極數，或重錄一次')}
  if(spin&&!+m.poles)notes.push('馬達極數還沒填，先用最常見的 4 極推估；請照銘牌補上');
  if(spin&&sh.ok&&sh.half)notes.push('聲音裡也有一半轉速的成分，可能是 4 極馬達，請再核對銘牌極數');
@@ -173,18 +208,34 @@ function analyse(P,m,seg,base){const[ra,rb]=P.run;const notes=[];
   if(type==='none'||type==='loose'){type='slow';if(!seg){const w=Math.min(4/sl.f,sl.b-sl.a),m0=Math.max(sl.a,Math.min(sl.b-w,sl.a+(sl.b-sl.a-w)*.5));seg2=[m0,m0+w]}bs2=base||null}
   else notes.push('另外聽得到約每 '+slow.t+' 秒一次的起伏');
   if(type==='slow'&&sh.ok){pp=polePass(P,sh.f,+m.poles||4);if(pp&&Math.abs(pp.pp-sl.f)<=Math.max(.06,.6/(sl.b-sl.a))){slow.pp=+pp.pp.toFixed(2);notes.push('起伏週期跟馬達轉差吻合（2 倍電源頻率 − 極數 × 轉速＝'+slow.pp+' Hz），要先排除馬達電氣側；單支影片也可能是巧合')}}}
+ /* v0.1.6 其他模式：gear、rare 可取代較粗的判斷；tone、hum、rise 只在沒有敲擊時當主要判斷，其他時候寫成提示 */
+ let ex=null;const fz=v=>v>=1000?(v/1000).toFixed(2).replace(/0$/,'')+' kHz':Math.round(v)+' Hz';
+ if(spin){const tn=seg?tones(P,seg[0],seg[1],sh.ok?sh.f:0):tones(P,ra>.5?Math.min(ra+3,rb-1):ra,rb,sh.ok?sh.f:0),hu=humOf(ls,m.hzMode,m.vf),ri=seg?null:riseOf(P),ra2=['none','loose'].includes(type)?rareOf(P):null,pc=v=>Math.round(v*100)+'%';
+  /* 規律敲擊的餘音在頻譜上是一排梳子狀的線，不是單音 */
+  const comb=f=>{const r=type==='peri'?g.top.f:per?sh.f*per:0;if(!r)return false;const z=pass(pass(P.x.subarray(Math.floor(s[0]*FS),Math.floor(s[1]*FS)),FS,Math.max(150,f-600),true),FS,Math.min(11000,f+600),false),Q=spec(z,FS,1),v=near(Q,f,r*.6);return Math.min(near(Q,v.f-r,1).v,near(Q,v.f+r,1).v)>v.v*.3};
+  if(tn&&tn.gear&&tn.share>=.25&&['none','rev1','vane','peri','loose','tone'].includes(type)){type='gear';per=0;ex={f:+tn.f.toFixed(1),n:tn.gear,k:[['聲音規律',fz(tn.f),'轉速的 '+tn.gear+' 倍'],['單音占比',pc(tn.share),'300～10000 Hz 裡的比例']]}}
+  else if(ra2){type='rare';const w=Math.min(ra2.t*3.4,ra2.at[ra2.n-1]-ra2.at[0]+1),i=Math.max(ra,ra2.at[0]-.4);if(!seg){seg2=[i,Math.min(rb,i+w)];bs2=base||null}ex={t:+ra2.t.toFixed(2),n:ra2.n,b:ra2.q,k:[['敲擊規律','每 '+num1(ra2.t)+' 秒 1 下','整支聽到 '+ra2.n+' 下'],['間隔誤差','±'+Math.max(1,Math.round(ra2.w/ra2.t*100))+'%','越小越規律']]}}
+  else if(type==='none'&&tn){type='tone';if(!seg&&tn.seg){seg2=tn.seg}ex={f:+tn.f.toFixed(1),cont:tn.cont,k:[['聲音規律',fz(tn.f),tn.cont?'持續的單一音高':'間歇出現，約占 '+pc(tn.on)+' 的時間'],['單音占比',pc(tn.share),'300～10000 Hz 裡的比例']]}}
+  else if(type==='none'&&hu){type='hum';ex={f:hu.f,k:[['聲音規律',fz(hu.f),'電源頻率的 2 倍'],['比其他低頻聲大','+'+Math.round(hu.d)+' dB','跟第二大的低頻聲比']]}}
+  else if(type==='none'&&ri){type='rise';if(!seg){seg2=[Math.max(ra,ri.t),Math.min(ri.e,ri.t+4)];bs2=base||[Math.max(ra,ri.t-3.5),Math.max(ra+.5,ri.t-.75)]}ex={t:+ri.t.toFixed(1),d:+ri.d.toFixed(0),slow:ri.slow,b:ri.q,k:[['聲音變化',ri.slow?'逐漸變大':'第 '+Math.round(ri.t)+' 秒變大',ri.slow?'沒有明顯的開始點':'突然變大'],['變大多少','約 +'+Math.round(ri.d)+' dB',ri.q==='hi'?'高頻為主（3～8 kHz）':'中頻為主（1～3 kHz）']]}}
+  if(tn&&!['tone','gear'].includes(type)&&!comb(tn.f))notes.push('另外聽得到約 '+fz(tn.f)+' 的'+(tn.cont?'持續':'間歇')+'單音；正常機也可能有，請跟同型號正常機比對');
+  if(ri&&type!=='rise'&&(type==='none'||ri.t<seg2[0]-1.5||ri.t>seg2[1]))notes.push('第 '+Math.round(ri.t)+' 秒左右整體聲音變大，可能是手機靠近機器');
+  if(hu&&type!=='hum')notes.push(fz(hu.f)+' 電磁聲比其他低頻聲大很多')}
+ if(!base&&(type==='gear'||type==='hum'||type==='tone'&&ex.cont))bs2=null;/* 全程都有的聲音，沒有正常段可比 */
  const c=slow&&slow.pp&&type==='slow'?[['馬達（轉子條、氣隙、電源）','正常停機斷電的瞬間，聲音若立刻消失就偏向電氣側；量三相電流有沒有同樣週期的擺動','中低'],...TYPES.slow.c.slice(0,2)]:TYPES[type].c||(BYFAM[m.family]||BYFAM.R5)[type]||[];
- const r2=q=>q&&q.map(v=>+v.toFixed(2));return{type,per,seg:r2(seg2),base:r2(bs2),slow:type==='slow'?slow:null,run:r2(P.run),dur:P.dur,shaft:sh.ok&&m.pump!=='stop'?{f:+sh.f.toFixed(2),rpm:Math.round(sh.f*60/10)*10,name:sh.name,hz:sh.hz,from}:null,
+ const r2=q=>q&&q.map(v=>+v.toFixed(2));return{type,per,seg:r2(seg2),base:r2(bs2),slow:type==='slow'?slow:null,ex,run:r2(P.run),dur:P.dur,shaft:sh.ok&&m.pump!=='stop'?{f:+sh.f.toFixed(2),rpm:Math.round(sh.f*60/10)*10,name:sh.name,hz:sh.hz,from}:null,
   mains:mains.p>14?mains.f:0,gap:sh.ok&&per?+(1000/sh.f/per).toFixed(1):type==='peri'?+(1000/g.top.f).toFixed(1):0,topf:type==='peri'?+g.top.f.toFixed(1):0,
-  up:g&&b0?+(g.level-b0.level).toFixed(0):null,upk:H[0]&&B[0]?+(H[0].pk-B[0].pk).toFixed(0):null,cv:g?+g.cv.toFixed(2):0,st:g&&g.st?+g.st.toFixed(2):0,depth:g?g.d.map(v=>+v.toFixed(2)):[],band:type==='slow'?'lo':g?g.k:'hi',checks:c.map(q=>[...q]),notes,cands:cs.map(q=>[+q.a.toFixed(2),+q.b.toFixed(2)])}}
+  up:g&&b0?+(g.level-b0.level).toFixed(0):null,upk:H[0]&&B[0]?+(H[0].pk-B[0].pk).toFixed(0):null,cv:g?+g.cv.toFixed(2):0,st:g&&g.st?+g.st.toFixed(2):0,depth:g?g.d.map(v=>+v.toFixed(2)):[],band:type==='slow'?'lo':ex&&ex.b?ex.b:g?g.k:'hi',checks:c.map(q=>[...q]),notes,cands:cs.map(q=>[+q.a.toFixed(2),+q.b.toFixed(2)])}}
 /* 給畫面和存檔用的縮圖資料 */
 function charts(P,R){const n=Math.min(600,P.tl.length),k=P.tl.length/n,tl=[];for(let i=0;i<n;i++){let m=-200;for(let j=Math.floor(i*k);j<Math.max(Math.floor(i*k)+1,Math.floor((i+1)*k))&&j<P.tl.length;j++)m=Math.max(m,P.tl[j]);tl.push(+m.toFixed(1))}
- const e=P.E[R.band],rev=R.shaft?1/R.shaft.f:.04;let best=R.seg[0],bv=-1;const W=Math.min(R.type==='slow'?4*R.slow.t:R.type==='loose'?1.6:rev*9,R.seg[1]-R.seg[0]);for(let t=R.seg[0];t+W<=R.seg[1]+1e-6;t+=.05){const s=stat(cut(e,EFS,t,t+W));const q=R.type==='loose'||R.type==='slow'?s.mean*s.cv:s.mean;if(q>bv){bv=q;best=t}}
+ const e=P.E[R.band],rev=R.shaft?1/R.shaft.f:.04;let best=R.seg[0],bv=-1;const W=Math.min(R.type==='slow'?4*R.slow.t:R.type==='loose'?1.6:['rare','rise'].includes(R.type)?99:R.type==='half'?rev*12:rev*9,R.seg[1]-R.seg[0]);for(let t=R.seg[0];t+W<=R.seg[1]+1e-6;t+=.05){const s=stat(cut(e,EFS,t,t+W));const q=R.type==='loose'||R.type==='slow'?s.mean*s.cv:s.mean;if(q>bv){bv=q;best=t}}
  const z=cut(e,EFS,best,best+W),c=Math.max(1,Math.floor(z.length/420)),zo=[];let pk=0,pi=0;for(let i=0;i<z.length;i+=c){let m=0;for(let j=i;j<i+c&&j<z.length;j++)m=Math.max(m,z[j]);if(m>pk){pk=m;pi=i}zo.push(m)}
  const sp=(a,b)=>{const L=lowSpec(P.x,a,b),o=[];for(let f=10;f<400;f+=1){const i=Math.floor(f/L.df),j=Math.ceil((f+1)/L.df);let m=-200;for(let q=i;q<=j;q++)m=Math.max(m,L.L[q]);o.push(+m.toFixed(1))}return o};
- return{tl,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
+ /* 300～10000 Hz 平均頻譜，每格約 3% 寬（對數） */
+ const hs=['tone','gear'].includes(R.type)?(()=>{const N=8192,A=new Float64Array(N/2);let c2=0;for(let i=Math.floor(R.seg[0]*FS);i+N<=Math.min(P.x.length,R.seg[1]*FS);i+=N/2){const q=spec(P.x.subarray(i,i+N),FS,1).a;for(let k=0;k<A.length;k++)A[k]+=q[k]**2;c2++}const o=[];for(let i=0;i<240;i++){const f0=300*Math.pow(10000/300,i/240),f1=300*Math.pow(10000/300,(i+1)/240);let m=0;for(let k=Math.round(f0*N/FS);k<=Math.max(Math.round(f0*N/FS),Math.floor(f1*N/FS));k++)m=Math.max(m,A[k]);o.push(+(10*Math.log10(m/Math.max(1,c2)+1e-16)).toFixed(1))}return o})():undefined;
+ return{tl,hs,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
 /* ---------- 共用工具（同消防、線上 SOP） ---------- */
-const APPVER='v0.1.5';
+const APPVER='v0.1.6';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -231,11 +282,11 @@ const ORG=['Repair Shop','現場服務','當地 Busch','客戶自行檢查'];
 const HIT=['待比對','類型和零件都對','只有類型對','不對'];
 const STAT={new:['待判讀','b'],ask:['等客戶回覆','y'],shop:['等待回廠拆檢','b'],ext:['等待外部調查','y'],found:['原因已確認','g'],closed:['已結案','x']};
 const lab=(L,v)=>(L.find(q=>q[0]===v)||['',''])[1];
-const hitType=c=>c.r&&['rev1','vane','peri','loose','slow'].includes(c.r.type);
+const hitType=c=>c.r&&['rev1','vane','peri','loose','slow','half','gear','rare','tone','hum','rise'].includes(c.r.type);
 const segT=c=>c.r?Math.round(c.r.seg[0]):0;
 const QS=[
  {id:'spin',on:c=>c.pump==='unknown',why:'泵浦有沒有轉，判斷方向完全不同',z:()=>'馬達運轉時，泵浦有沒有跟著轉？',e:()=>'When the motor runs, does the pump rotate as well?'},
- {id:'when',on:c=>hitType(c)&&c.r.type!=='slow'&&c.r.seg[0]>c.r.run[0]+3,why:'異音在運轉中才出現，要確認當下的操作',z:c=>`影片 ${segT(c)} 秒左右，現場有沒有開閥、切換負載或吸入液體？`,e:c=>`At about ${segT(c)} seconds in the video, was a valve opened, the load changed, or liquid drawn in?`},
+ {id:'when',on:c=>hitType(c)&&(['rev1','vane','peri','loose','half','rise'].includes(c.r.type)||c.r.type==='tone'&&!c.r.ex.cont)&&c.r.seg[0]>c.r.run[0]+3,why:'異音在運轉中才出現，要確認當下的操作',z:c=>`影片 ${segT(c)} 秒左右，現場有沒有開閥、切換負載或吸入液體？`,e:c=>`At about ${segT(c)} seconds in the video, was a valve opened, the load changed, or liquid drawn in?`},
  {id:'hz',on:c=>c.hzMode==='auto'&&(!c.r||!c.r.shaft||c.family!=='R5'),why:'COBRA、MINK 或聽不出轉速時必問',z:()=>'電源是 50 或 60 Hz？若有變頻器，當下是多少 Hz？',e:()=>'Is the supply 50 or 60 Hz? If a frequency inverter is used, what was the frequency at that time?'},
  {id:'sn',on:c=>!c.sn||!c.model,why:'查配置和保養週期',z:()=>'泵浦型號、序號和運轉時數？',e:()=>'Pump model, serial number and running hours?'},
  {id:'pole',on:c=>!+c.poles,why:'極數決定轉速，沒有就只能推估',z:()=>'馬達銘牌上的極數或額定轉速是多少？方便的話請拍一張銘牌照片',e:()=>'What is the number of poles or rated speed on the motor nameplate? A photo of the nameplate would be ideal.'},
@@ -244,10 +295,12 @@ const QS=[
  {id:'cool',on:c=>c.family!=='R5'&&c.pump!=='stop',fam:'dry',why:'乾式泵要看齒輪油和冷卻',z:()=>'齒輪油油位、上次更換日期，以及冷卻是否正常？',e:()=>'Gear oil level, date of the last change, and is the cooling working normally?'},
  {id:'often',on:c=>hitType(c)||(c.r&&c.r.type==='none'),why:'分辨持續性損壞或一次性事件',z:()=>'每次啟動都會發生，還是偶爾出現？從什麼時候開始？',e:()=>'Does it happen at every start or only occasionally? When did it begin?'},
  {id:'fan',on:c=>c.r&&c.r.type==='loose',why:'不規則碰撞聲要先排除風扇',z:()=>'停機並斷電後，風扇或風扇罩有沒有鬆動、摩擦痕？',e:()=>'With the machine stopped and the power isolated, is the fan or fan cover loose, or are there rubbing marks?'},
- {id:'load',on:c=>c.r&&c.r.type==='none',why:'空載和抽氣的聲音不同',z:()=>'錄影時是空載，還是正在抽氣？入口壓力大約多少？',e:()=>'Was the pump running without load or evacuating when the video was taken? What was the approximate inlet pressure?'},
- {id:'cut',on:c=>c.r&&c.r.type==='slow',why:'分辨是馬達電氣側還是機械側',z:()=>'正常停機、切斷電源的瞬間，喀拉聲是馬上消失，還是跟著轉速慢慢變小？',e:()=>'When the pump is stopped normally and the power is cut, does the rattling stop at once, or fade as the pump slows down?'},
- {id:'temp',on:()=>false,why:'確認有沒有過載或過熱',z:()=>'目前馬達電流和泵浦溫度是多少？和平常比有沒有變高？',e:()=>'What are the current motor current and pump temperature? Are they higher than usual?'},
- {id:'side',on:c=>c.r&&['peri','slow'].includes(c.r.type),why:'聲音可能來自旁邊的設備',z:()=>'錄影時，旁邊還有哪些設備在運轉？',e:()=>'Which other machines were running nearby when the video was taken?'}];
+ {id:'load',on:c=>c.r&&['none','tone','gear','rise'].includes(c.r.type),why:'空載和抽氣的聲音不同',z:()=>'錄影時是空載，還是正在抽氣？入口壓力大約多少？',e:()=>'Was the pump running without load or evacuating when the video was taken? What was the approximate inlet pressure?'},
+ {id:'cut',on:c=>c.r&&['slow','hum','tone'].includes(c.r.type),why:'分辨是馬達電氣側還是機械側',z:()=>'正常停機、切斷電源的瞬間，這個聲音是馬上消失，還是跟著轉速慢慢變小？',e:()=>'When the pump is stopped normally and the power is cut, does this noise stop at once, or fade as the pump slows down?'},
+ {id:'valve',on:c=>c.r&&c.r.type==='rare',why:'長間隔的敲擊常跟控制動作有關',z:c=>`大約每 ${num(c.r.ex&&c.r.ex.t)} 秒，現場有沒有閥門、排液或控制動作？`,e:c=>`Is there any valve, drain or control action about every ${num(c.r.ex&&c.r.ex.t)} seconds?`},
+ {id:'move',on:c=>c.r&&c.r.type==='rise',why:'手機靠近也會讓聲音變大',z:c=>`影片 ${segT(c)} 秒左右聲音變大，是機器真的變大聲，還是手機靠近了？`,e:c=>`The sound gets louder at about ${segT(c)} seconds. Did the machine get louder, or did the phone move closer?`},
+ {id:'temp',on:c=>!!c.r&&c.r.type==='hum',why:'確認有沒有過載或過熱',z:()=>'目前馬達電流和泵浦溫度是多少？和平常比有沒有變高？',e:()=>'What are the current motor current and pump temperature? Are they higher than usual?'},
+ {id:'side',on:c=>c.r&&['peri','slow','rare','tone'].includes(c.r.type),why:'聲音可能來自旁邊的設備',z:()=>'錄影時，旁邊還有哪些設備在運轉？',e:()=>'Which other machines were running nearby when the video was taken?'}];
 const qShow=c=>QS.filter(q=>!q.fam||(q.fam==='R5')===(c.family==='R5'));
 const askOn=c=>c.ask&&c.ask.ids?c.ask.ids:qShow(c).filter(q=>q.on(c)).map(q=>q.id);
 function askText(c,lang){const L=qShow(c).filter(q=>askOn(c).includes(q.id)),m=[c.family,c.model].filter(Boolean).join(' ')||(lang==='en'?'the pump':'泵浦'),re=!c.ask||c.ask.re!==false;
@@ -397,7 +450,7 @@ function tlSvg(r){const a=r.ch.tl,W=800,H=90,s=[...a].sort((x,y)=>x-y),lo=s[Math
  const box=(q,c,id)=>q?`<rect id="${id}" x="${X(q[0])}" y="0" width="${X(q[1]-q[0])}" height="90" fill="${c}"></rect>`:'';
  return`<svg id="tl" viewBox="0 0 800 112" role="img" aria-label="聲音時間軸，異音段 ${num(r.seg[0])} 到 ${num(r.seg[1])} 秒">${box(r.base,'#d3e3fb','rb')}${box(r.seg,'#ffd3b5','rs')}<path d="${line(a,W,H,lo,hi)}" fill="none" stroke="#1f4e79" stroke-width="1.8"></path><line x1="0" x2="800" y1="90" y2="90" stroke="#9aa7b4"></line><line id="ph" x1="0" x2="0" y1="0" y2="90" stroke="#1d2733" stroke-width="1.5"></line>${tk}<text x="800" y="108" font-size="13" fill="#51606f" text-anchor="end">${num(r.dur)}</text></svg>`}
 function zoomSvg(r){const z=r.ch.zoom,W=800,H=130;let t='',sm='';
- if(r.type==='slow'){const n=z.p.length,h=Math.max(2,Math.round(n*r.slow.t/z.w*.13)),q=z.p.map((v,i)=>{let x=0,c=0;for(let j=-h;j<=h;j++)if(i+j>=0&&i+j<n){x+=z.p[i+j];c++}return x/c}),a=Math.min(...q),b=Math.max(...q);sm=`<path d="${line(q.map(v=>.12+(v-a)/(b-a||1)*.8),W,H,0,1)}" fill="none" stroke="#a3360f" stroke-width="3"></path>`}if(r.shaft&&!['loose','none','slow'].includes(r.type)){const p=1/r.shaft.f;let k=z.pk%p;for(;k<z.w;k+=p)t+=`<line x1="${(k/z.w*W).toFixed(1)}" x2="${(k/z.w*W).toFixed(1)}" y1="134" y2="146" stroke="#a3360f" stroke-width="2"></line>`}
+ if(r.type==='slow'){const n=z.p.length,h=Math.max(2,Math.round(n*r.slow.t/z.w*.13)),q=z.p.map((v,i)=>{let x=0,c=0;for(let j=-h;j<=h;j++)if(i+j>=0&&i+j<n){x+=z.p[i+j];c++}return x/c}),a=Math.min(...q),b=Math.max(...q);sm=`<path d="${line(q.map(v=>.12+(v-a)/(b-a||1)*.8),W,H,0,1)}" fill="none" stroke="#a3360f" stroke-width="3"></path>`}if(r.shaft&&!['loose','none','slow','rare','tone','hum','rise','gear'].includes(r.type)){const p=1/r.shaft.f;let k=z.pk%p;for(;k<z.w;k+=p)t+=`<line x1="${(k/z.w*W).toFixed(1)}" x2="${(k/z.w*W).toFixed(1)}" y1="134" y2="146" stroke="#a3360f" stroke-width="2"></line>`}
  return`<svg viewBox="0 0 800 150" role="img" aria-label="異音段放大">${`<path d="${line(z.p,W,H,0,1)}" fill="none" stroke="#1f4e79" stroke-width="1.6"></path><line x1="0" x2="800" y1="130" y2="130" stroke="#9aa7b4"></line>`}${sm}${t}</svg><div class="hint">${num(z.a,2)}～${num(z.a+z.w,2)} 秒${t?'；紅線＝每轉一圈的位置':sm?'；藍線＝每一下敲擊，紅線＝整體大小聲（已放大起伏），高點就是一串':''}</div>`}
 function specSvg(r){const A=r.ch.sp,B=r.ch.sb,all=[...A,...(B||[])],lo=Math.min(...all),hi=Math.max(...all)+2,W=800,H=170;let k='';for(let f=50;f<400;f+=50)k+=`<line x1="${(f-10)/390*W}" x2="${(f-10)/390*W}" y1="0" y2="170" stroke="#e3e8ee"></line><text x="${(f-10)/390*W}" y="188" font-size="13" fill="#51606f" text-anchor="middle">${f}</text>`;
  return`<svg viewBox="0 0 800 194" role="img" aria-label="低頻頻譜">${k}${B?`<path d="${line(B,W,H,lo,hi)}" fill="none" stroke="#6b9bd8" stroke-width="1.5" stroke-dasharray="5 3"></path>`:''}<path d="${line(A,W,H,lo,hi)}" fill="none" stroke="#a3360f" stroke-width="1.6"></path><text x="800" y="188" font-size="13" fill="#51606f" text-anchor="end">Hz</text></svg><div class="hint">紅實線＝異音段，藍虛線＝正常段。只比相對高低，不是實際分貝。${r.mains?`有明顯的 ${r.mains} Hz（電源 ${r.mains/2} Hz 的 2 倍，馬達電磁聲）。`:''}</div>`}
@@ -422,7 +475,12 @@ function normHtml(){const L=Object.values(S.norm).filter(n=>!n.deleted);return`<
 const videoHtml=c=>S.url&&S.urlId===c.id?`<video id="v" src="${esc(S.url)}" controls playsinline preload="auto"></video>`:`<div class="nov">${esc(S.vErr||'讀取影片中…')}</div>`;
 function head(c){return`<div class="row ttl"><h1>${esc(c.id)}　${esc([c.family,c.model].filter(Boolean).join(' '))}</h1>${isTrial()?'<span class="tag y">試分析，不會存檔</span>':tag(c)}<span class="sp"></span>`}
 /* 不規則碰撞很短，平均音量看不出差別，改比峰值 */
-function lvKpi(r,ed){if(r.type==='slow')return`<div><span>聲音起伏幅度</span><b>約 ${r.slow.sw} dB</b><small>一串裡大聲和小聲的差</small></div>`;
+function mainChart(r){return r.ch.hs?hsSvg(r):r.type==='hum'?specSvg(r):zoomSvg(r)}
+const chartT=r=>r.ch.hs?'異音段頻譜（300～10000 Hz）':r.type==='hum'?'低頻頻譜（10～400 Hz）':'異音段放大';
+function hsSvg(r){const A=r.ch.hs,lo=Math.min(...A),hi=Math.max(...A)+2,W=800,H=150,X=f=>Math.log(f/300)/Math.log(10000/300)*W;let t='';for(const f of[500,1000,2000,3000,5000])t+=`<line x1="${X(f).toFixed(1)}" x2="${X(f).toFixed(1)}" y1="0" y2="${H}" stroke="#e3e8ee"></line><text x="${X(f).toFixed(1)}" y="168" font-size="13" fill="#51606f" text-anchor="middle">${f}</text>`;const x=X(r.ex.f);
+ return`<svg viewBox="0 0 800 176" role="img" aria-label="異音段頻譜，單音在 ${esc(r.ex.f)} Hz">${t}<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H}" stroke="#a3360f" stroke-width="2" stroke-dasharray="5 4"></line><path d="${line(A.map(v=>(v-lo)/(hi-lo||1)),W,H,0,1)}" fill="none" stroke="#1d4e79" stroke-width="2"></path></svg><p class="hint">橫軸是頻率（Hz）；紅色虛線＝系統找到的單音</p>`}
+const kp=q=>`<div><span>${esc(q[0])}</span><b>${esc(q[1])}</b><small>${esc(q[2])}</small></div>`;
+function lvKpi(r,ed){if(r.ex)return kp(r.ex.k[1]);if(r.type==='slow')return`<div><span>聲音起伏幅度</span><b>約 ${r.slow.sw} dB</b><small>一串裡大聲和小聲的差</small></div>`;
  const L=r.type==='loose',v=L?r.upk:r.up,t=L?'碰撞峰值':'異音段高頻平均音量';
  if(L&&v===undefined)return`<div><span>${t}</span><b>—</b><small>${ed?'舊版結果 <button class="btn o s" data-a="again">重新分析</button>':'舊版結果，沒有這個數值'}</small></div>`;
  return`<div><span>${t}</span><b>${v===null||v===undefined?'—':(v>0?'+':'')+v+' dB'}</b><small>${L?'跟同一支影片正常段的峰值比':'跟同一支影片的正常段比'}</small></div>`}
@@ -434,8 +492,8 @@ function vRes(){const c=cur();if(!c)return'';const r=c.r,T=TYPES[r.type]||TYPES.
  <div class="right"><section class="card"><div class="row"><h2>聲音時間軸</h2>${ed?`<span class="hint">在圖上拖曳，重新選</span><span class="seg" role="group"><button data-a="sel" data-v="seg" aria-pressed="${S.sel==='seg'}">異音段</button><button data-a="sel" data-v="base" aria-pressed="${S.sel==='base'}">正常段</button></span>`:''}</div>${tlSvg(r)}<div class="lg"><span><i style="background:#ffd3b5;border-color:#a3360f"></i>異音段 ${num(r.seg[0])}～${num(r.seg[1])} 秒（${r.manual?'人工選擇':'系統找到'}）</span>${r.base?`<span><i style="background:#d3e3fb;border-color:#1f4e79"></i>正常段 ${num(r.base[0])}～${num(r.base[1])} 秒</span>`:''}</div>
  ${ed&&r.ver!==APPVER?`<div class="row"><span class="hint">這是 ${esc(r.ver||'舊版')} 的分析結果</span><button class="btn o s" data-a="again">用新版重新分析</button></div>`:''}
  ${ed&&(oc.length||r.manual)?`<div class="row">${oc.length?'<span class="hint">其他可疑時段</span>':''}${oc.map(q=>`<button class="btn o s" data-a="cand" data-v="${q[0]},${q[1]}">${num(q[0])}～${num(q[1])} 秒</button>`).join('')}${r.manual?'<button class="btn o s" data-a="auto">恢復自動</button>':''}</div>`:''}</section>
- <div class="kpi"><div><span>推估馬達轉速</span><b>${r.shaft?r.shaft.rpm+' rpm':'聽不出來'}</b><small>${r.shaft?esc(r.shaft.name)+'，依'+esc(r.shaft.from):'請補電源頻率'}</small></div><div><span>敲擊規律</span><b class="${r.type==='none'?'':'hot'}">${r.per===1?'每轉 1 次':r.per?'每轉 '+r.per+' 次':r.type==='peri'?'每秒 '+num(r.topf)+' 次':r.type==='slow'?'每 '+num(r.slow.t,1)+' 秒一串':r.type==='loose'?'不規則':'沒有'}</b><small>${r.gap?'間隔 '+r.gap+' 毫秒':r.type==='slow'?'每分鐘約 '+Math.round(60*r.slow.f)+' 次':r.type==='loose'?'間隔不固定':'—'}</small></div>${lvKpi(r,ed)}</div>
- <section class="card"><h2>異音段放大</h2>${zoomSvg(r)}<details><summary>低頻頻譜（10～400 Hz）</summary>${specSvg(r)}</details></section></div></div>
+ <div class="kpi"><div><span>推估馬達轉速</span><b>${r.shaft?r.shaft.rpm+' rpm':'聽不出來'}</b><small>${r.shaft?esc(r.shaft.name)+'，依'+esc(r.shaft.from):'請補電源頻率'}</small></div>${r.ex?kp(r.ex.k[0]).replace('<b>',['gear','rare'].includes(r.type)?'<b class="hot">':'<b>'):`<div><span>敲擊規律</span><b class="${r.type==='none'?'':'hot'}">${r.per===1?'每轉 1 次':r.per===.5?'每 2 轉 1 次':r.per?'每轉 '+r.per+' 次':r.type==='peri'?'每秒 '+num(r.topf)+' 次':r.type==='slow'?'每 '+num(r.slow.t,1)+' 秒一串':r.type==='loose'?'不規則':'沒有'}</b><small>${r.gap?'間隔 '+r.gap+' 毫秒':r.type==='slow'?'每分鐘約 '+Math.round(60*r.slow.f)+' 次':r.type==='loose'?'間隔不固定':'—'}</small></div>`}${lvKpi(r,ed)}</div>
+ <section class="card"><h2>${chartT(r)}</h2>${mainChart(r)}<details${r.type==='hum'?' hidden':''}><summary>低頻頻譜（10～400 Hz）</summary>${specSvg(r)}</details></section></div></div>
  <section class="card"><div class="row"><h2 class="lgh">初步判斷：${esc(T.n)}</h2><span class="hint">${esc(T.s)}</span></div><div class="grid3">${r.checks.map((q,i)=>`<div><b>${i+1}. ${esc(q[0])}</b><span>${esc(q[1])}</span>${q[2]==='—'?'':`<small>把握：${esc(q[2])}</small>`}</div>`).join('')}</div>${r.notes.length?`<ul class="notes">${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}<div class="warn">手機錄音只能初步篩選。沒有找到異音，不代表機器正常；實際原因以拆檢為準。拆檢前請先斷電上鎖。</div></section>`}
 function vAsk(){const c=cur();if(!c)return'';const on=askOn(c),ed=canEdit()&&!shut(c),i=c.insp||{},ie=canInsp()&&!shut(c),dis=ie?'':' disabled';
  return`${head(c)}</div><div class="half"><section class="card"><h2>選擇要問的問題</h2><p class="hint">系統依缺少的資料和異音類型先勾好，可以增減</p>${qShow(c).map(q=>`<label class="ck"><input type="checkbox" data-q="${q.id}"${on.includes(q.id)?' checked':''}${ed?'':' disabled'}><span><b>${esc(q.z(c))}</b><small>${esc(q.why)}</small></span></label>`).join('')}<label class="ck"><input type="checkbox" data-re${!c.ask||c.ask.re!==false?' checked':''}${ed?'':' disabled'}><span><b>請客戶重錄</b><small>影片太短、有人說話或聲音不清楚時</small></span></label></section>
@@ -471,7 +529,7 @@ function bindTl(c){const s=$('#tl');if(!s)return;const r=c.r,ed=canEdit()&&!shut
   if(q[1]-q[0]<1){toast('至少要選 1 秒');render();return}const f=q.map(z=>+z.toFixed(2));S.sel==='seg'?redo(f,r.base):redo(r.seg,f)};s.onpointercancel=()=>{a=null}}
 let stopAt=0;setInterval(()=>{const v=$('#v'),p=$('#ph'),c=cur();if(!v||!p||!c||!c.r)return;const x=(v.currentTime/c.r.dur*800).toFixed(1);if(p.getAttribute('x1')!==x){p.setAttribute('x1',x);p.setAttribute('x2',x)}if(stopAt&&v.currentTime>=stopAt){v.pause();stopAt=0}},60);
 
-function report(c){const r=c.r,T=TYPES[r.type],i=c.insp||{},tr=(a,b)=>`<tr><th>${a}</th><td>${esc(b||'—')}</td></tr>`;$('#pv').innerHTML=`<div class="rp"><h1>異音初步分析報告（內部使用）</h1><p>${esc(c.id)}　列印日期 ${today()}</p><table>${tr('型號',[c.family,c.model].filter(Boolean).join(' '))}${tr('序號',c.sn)}${tr('客戶',c.cust)}${tr('訊息單／工單',c.ref)}${tr('泵浦有沒有在轉',lab(PUMP,c.pump))}${tr('馬達極數',poleT(c))}${tr('推估馬達轉速',r.shaft?r.shaft.rpm+' rpm（'+r.shaft.name+'）':'聽不出來')}${tr('異音段',num(r.seg[0])+'～'+num(r.seg[1])+' 秒')}</table><h2>聲音時間軸</h2>${tlSvg(r)}<h2>異音段放大</h2>${zoomSvg(r)}<h2>初步判斷：${esc(T.n)}</h2><p>${esc(T.s)}</p><ol>${r.checks.map(q=>`<li><b>${esc(q[0])}</b>：${esc(q[1])}${q[2]==='—'?'':'（把握：'+esc(q[2])+'）'}</li>`).join('')}</ol>${r.notes.map(n=>`<p>※ ${esc(n)}</p>`).join('')}<h2>拆檢結果</h2><table>${tr('實際原因',i.cause||'尚未確認')}${tr('調查單位',i.org)}${tr('說明',i.note)}</table><p>手機錄音只能初步篩選，沒有找到異音不代表機器正常；實際原因以拆檢為準。</p></div>`;window.print()}
+function report(c){const r=c.r,T=TYPES[r.type],i=c.insp||{},tr=(a,b)=>`<tr><th>${a}</th><td>${esc(b||'—')}</td></tr>`;$('#pv').innerHTML=`<div class="rp"><h1>異音初步分析報告（內部使用）</h1><p>${esc(c.id)}　列印日期 ${today()}</p><table>${tr('型號',[c.family,c.model].filter(Boolean).join(' '))}${tr('序號',c.sn)}${tr('客戶',c.cust)}${tr('訊息單／工單',c.ref)}${tr('泵浦有沒有在轉',lab(PUMP,c.pump))}${tr('馬達極數',poleT(c))}${tr('推估馬達轉速',r.shaft?r.shaft.rpm+' rpm（'+r.shaft.name+'）':'聽不出來')}${tr('異音段',num(r.seg[0])+'～'+num(r.seg[1])+' 秒')}</table><h2>聲音時間軸</h2>${tlSvg(r)}<h2>${chartT(r)}</h2>${mainChart(r)}<h2>初步判斷：${esc(T.n)}</h2><p>${esc(T.s)}</p><ol>${r.checks.map(q=>`<li><b>${esc(q[0])}</b>：${esc(q[1])}${q[2]==='—'?'':'（把握：'+esc(q[2])+'）'}</li>`).join('')}</ol>${r.notes.map(n=>`<p>※ ${esc(n)}</p>`).join('')}<h2>拆檢結果</h2><table>${tr('實際原因',i.cause||'尚未確認')}${tr('調查單位',i.org)}${tr('說明',i.note)}</table><p>手機錄音只能初步篩選，沒有找到異音不代表機器正常；實際原因以拆檢為準。</p></div>`;window.print()}
 
 /* ---------- 操作 ---------- */
 function inspNow(c){return{...(c.insp||{}),org:$('#i_org').value,cause:$('#i_cause').value,hit:$('#i_hit').value,note:$('#i_note').value.trim()}}
