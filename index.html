@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>異音分析系統</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",sans-serif;background:#eef1f5;color:#1d2733;font-size:15px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #0e7490;outline-offset:2px}
+header{background:#164e63;color:#fff;padding:8px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}header b{font-size:19px}header small{color:#cfe6ee;font-size:13px}.sp{flex:1}
+.pill{background:#ffffff22;border:0;border-radius:16px;padding:6px 14px;font-size:13px;color:#fff}button.pill:hover{background:#ffffff44}
+nav{background:#fff;border-bottom:1px solid #d5dbe3;padding:0 14px;display:flex;flex-wrap:wrap}nav button{border:0;background:none;padding:12px 14px;color:#33465c;border-bottom:3px solid transparent}nav button[aria-current]{border-color:#0e7490;color:#164e63;font-weight:700}
+main{max-width:1240px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:24px;line-height:1.3;margin:0}h2{font-size:17px;margin:0}h3{margin:0 0 10px;font-size:18px}.lgh{font-size:20px}p{margin:0}
+.card{background:#fff;border:1px solid #d9dfe7;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}.card.row{flex-direction:row}.mid{align-items:center;padding:60px 16px}.intro{padding:32px;gap:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.end{justify-content:flex-end}
+.btn{background:#164e63;color:#fff;border:1px solid #164e63;border-radius:6px;padding:7px 16px;min-height:42px}.btn:hover{background:#0e3c4d}.btn.o{background:#fff;color:#164e63;border-color:#8fb3c0}.btn.o:hover{background:#eef6f8}.btn.s{min-height:34px;padding:3px 12px;font-size:14px}.btn.big{min-height:46px;padding:8px 24px}.btn:disabled{opacity:.5}
+.lnk{border:0;background:none;color:#155e75;text-decoration:underline;padding:4px 0;font-weight:700}.lnk.red{color:#991b1b;font-weight:400}
+.hint{color:#51606f;font-size:13px}.empty{color:#51606f;padding:20px 0;text-align:center}
+.tag{border-radius:12px;padding:2px 12px;font-size:13px;white-space:nowrap;display:inline-block}.tag.g{background:#dcfce7;color:#14532d}.tag.y{background:#fef3c7;color:#7a4a08}.tag.b{background:#dbeafe;color:#1e3a6e}.tag.x{background:#e3e8ee;color:#33465c}
+.bar{padding:8px 18px;font-size:14px}.bar.err{background:#fee2e2;color:#991b1b;border-bottom:1px solid #fca5a5}
+input,select,textarea{border:1px solid #8b99a8;border-radius:6px;padding:7px 10px;background:#fff;min-height:42px;max-width:100%}input[type=search]{width:280px}input:disabled,select:disabled,textarea:disabled{background:#f3f5f8;color:#33465c}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#51606f;min-width:0}label.f>*{font-size:15px;color:#1d2733;width:100%}label.f>span{font-size:14px;color:#51606f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;flex:2 1 480px;min-width:0;align-content:start}.cols{display:flex;flex-wrap:wrap;gap:16px}
+.drop{flex:1 1 260px;border:2px dashed #6f9aa8;border-radius:8px;background:#f3f9fb;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;min-width:0;overflow-wrap:anywhere}.drop.on{background:#d9eef4}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #e3e8ee;padding:9px 10px;text-align:left;vertical-align:top}thead th{background:#f6f8fa;color:#51606f;font-size:13px;font-weight:500;white-space:nowrap}tbody tr:last-child td{border-bottom:0}
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.left{flex:1 1 320px;min-width:0}.right{flex:999 1 560px;min-width:0}.left,.right{display:flex;flex-direction:column;gap:16px}.half{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px}
+video{width:100%;max-height:420px;background:#000;border-radius:6px;display:block}.nov{height:170px;background:#26323d;color:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center}.b3 .btn{flex:1 1 110px;padding:6px 8px;font-size:14px}
+.kv{display:flex;justify-content:space-between;gap:12px}.kv span{color:#51606f;flex:none}.kv b{text-align:right;overflow-wrap:anywhere;min-width:0}.miss{color:#a3360f}
+svg{width:100%;height:auto;display:block}#tl{cursor:crosshair;user-select:none}.lg{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px}.lg span{display:inline-flex;align-items:center;gap:8px}.lg i{width:16px;height:16px;border:1px solid}
+.seg{display:inline-flex;border:1px solid #8fb3c0;border-radius:6px;overflow:hidden}.seg button{border:0;background:#fff;color:#164e63;padding:6px 14px;min-height:36px}.seg button[aria-pressed=true]{background:#164e63;color:#fff}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.kpi div{background:#fff;border:1px solid #d9dfe7;border-radius:8px;padding:12px 16px}.kpi span,.kpi small{display:block;font-size:13px;color:#51606f}.kpi b{font-size:25px;line-height:1.35}.hot{color:#a3360f}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.grid3 div{display:flex;flex-direction:column;gap:2px}.grid3 small{color:#51606f;font-size:13px}.notes{margin:0;padding-left:20px;color:#7a4a08}
+.warn{background:#fff7e0;border:1px solid #e3c36c;border-radius:6px;padding:10px 14px;font-size:14px}summary{cursor:pointer;color:#155e75;padding:6px 0}
+.ck{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #e3e8ee;cursor:pointer}.ck:last-child{border:0}.ck input{width:20px;height:20px;min-height:0;flex:none;margin:2px 0 0;accent-color:#0e7490}.ck b{display:block;font-weight:500}.ck small{color:#51606f;font-size:13px}
+.msg{white-space:pre-wrap;background:#f6f8fa;border:1px solid #d9dfe7;border-radius:6px;padding:14px 16px;overflow-wrap:anywhere}.thumb{border:1px solid #d9dfe7;border-radius:6px;padding:4px;background:#fff;margin:0 8px 8px 0}.thumb img{width:130px;height:98px;object-fit:cover;display:block}.full{max-width:100%;max-height:70vh}
+.mask{position:fixed;inset:0;background:#0f172a99;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.dlg{background:#fff;border-radius:10px;padding:20px;width:620px;max-width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1d2733;color:#fff;padding:10px 20px;border-radius:20px;z-index:90;max-width:90vw}
+.spin{width:36px;height:36px;border:4px solid #cfe0e6;border-top-color:#0e7490;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+#pv{display:none}@media(max-width:700px){svg text{font-size:22px}main{padding:12px}h1{font-size:20px}.intro{padding:20px}input[type=search]{width:100%}}
+@media print{@page{size:A4;margin:14mm}body{background:#fff}body>*:not(#pv){display:none!important}#pv{display:block}.rp{font-size:11pt}.rp h1{font-size:17pt}.rp h2{font-size:13pt;margin:12px 0 4px}.rp th{width:32%;background:#f3f5f8}.rp th,.rp td{border:1px solid #9aa7b4;padding:4px 8px}.rp tbody tr:last-child td{border-bottom:1px solid #9aa7b4}.rp svg,.rp table{break-inside:avoid}#ph{display:none}}
+</style></head><body>
+<header><b>異音分析系統</b><small id="ver"></small><span class="sp"></span><span id="hdr" class="row"></span></header>
+<div id="bars"></div><nav id="nav" aria-label="主選單"></nav><main id="app"></main><div id="pv"></div>
+<script>
+/* ---------- 分析核心（純函式，不碰畫面） ---------- */
+const FS=48000;
+const med=a=>{if(!a.length)return 0;const b=Float64Array.from(a).sort();return b[b.length>>1]};
+const db=v=>20*Math.log10(v+1e-9);
+function fftR(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(let L=2;L<=n;L<<=1){const h=L>>1,cs=new Float64Array(h),sn=new Float64Array(h);for(let k=0;k<h;k++){cs[k]=Math.cos(2*Math.PI*k/L);sn[k]=-Math.sin(2*Math.PI*k/L)}
+  for(let i=0;i<n;i+=L)for(let k=0;k<h;k++){const a=i+k,b=a+h,tr=re[b]*cs[k]-im[b]*sn[k],ti=re[b]*sn[k]+im[b]*cs[k];re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+const p2=n=>{let p=1;while(p<n)p<<=1;return p};
+/* 單邊振幅譜（Hann），回傳 {df,a} */
+function spec(x,fs,pad){const n=x.length,N=p2(n)*(pad||1),re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<n;i++)re[i]=x[i]*(.5-.5*Math.cos(2*Math.PI*i/(n-1)));fftR(re,im);const a=new Float64Array(N/2);for(let i=0;i<N/2;i++)a[i]=Math.hypot(re[i],im[i])*4/n;return{df:fs/N,a}}
+function biq(x,b0,b1,b2,a1,a2){const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<x.length;i++){const v=b0*x[i]+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}return y}
+function pass(x,fs,fc,hi){for(const Q of[.5412,1.3066]){const w=2*Math.PI*fc/fs,c=Math.cos(w),al=Math.sin(w)/(2*Q),a0=1+al,k=hi?(1+c)/2:(1-c)/2;x=biq(x,k/a0,(hi?-2:2)*k/a0,k/a0,-2*c/a0,(1-al)/a0)}return x}
+const band=(x,lo,hi)=>pass(pass(x,FS,lo,true),FS,hi,false);
+/* 包絡：整流後 4 ms 平滑，降到 2 kHz */
+const EFS=2000;
+function envelope(x,lo,hi){const y=band(x,lo,hi),k=24,m=Math.floor(y.length/k),r=new Float64Array(m);for(let i=0;i<m;i++){let s=0;for(let j=0;j<k;j++)s+=Math.abs(y[i*k+j]);r[i]=s/k}
+ const e=new Float64Array(m),w=4;for(let i=0;i<m;i++){let s=0,c=0;for(let j=-w;j<=w;j++)if(i+j>=0&&i+j<m){s+=r[i+j];c++}e[i]=s/c}return e}
+const cut=(e,r,a,b)=>e.subarray(Math.max(0,Math.floor(a*r)),Math.min(e.length,Math.floor(b*r)));
+function stat(e){let s=0;for(const v of e)s+=v;const m=s/(e.length||1);let v2=0;for(const v of e)v2+=(v-m)**2;return{mean:m,cv:Math.sqrt(v2/(e.length||1))/(m+1e-12)}}
+/* 除以前後 0.25 秒的平均，音量慢慢變大變小就不會被當成敲擊 */
+function flat(e){const n=e.length,c=new Float64Array(n+1),w=250,o=new Float64Array(n);for(let i=0;i<n;i++)c[i+1]=c[i]+e[i];for(let i=0;i<n;i++){const a=Math.max(0,i-w),b=Math.min(n,i+w);o[i]=e[i]/((c[b]-c[a])/(b-a)+1e-9)}return o}
+/* 包絡頻譜：值＝調變深度 */
+function envSpec(e){const m=stat(e).mean||1e-12,z=new Float64Array(e.length);for(let i=0;i<z.length;i++)z[i]=e[i]/m-1;const s=spec(z,EFS,4);s.a=s.a.map(v=>v/1);return s}
+const near=(s,f,w)=>{let a=Math.max(1,Math.floor((f-w)/s.df)),b=Math.min(s.a.length-1,Math.ceil((f+w)/s.df)),m=0,k=a;for(let i=a;i<=b;i++)if(s.a[i]>m){m=s.a[i];k=i}return{f:k*s.df,v:m}};
+/* 低頻平均頻譜（dB）＋突出背景的程度 */
+function lowSpec(x,a,b){const d=24,y=pass(x.subarray(Math.floor(a*FS),Math.floor(b*FS)),FS,850,false),r=FS/d,z=new Float64Array(Math.floor(y.length/d));for(let i=0;i<z.length;i++)z[i]=y[i*d];
+ const n=Math.min(z.length,8192),N=p2(n)*2,ac=new Float64Array(N/2);let c=0;for(let s=0;s+n<=z.length;s+=Math.max(1,n>>1)){const q=spec(z.subarray(s,s+n),r,2);for(let i=0;i<ac.length;i++)ac[i]+=q.a[i]**2;c++}
+ const df=r/N,L=new Float64Array(ac.length);for(let i=0;i<L.length;i++)L[i]=10*Math.log10(ac[i]/Math.max(1,c)+1e-16);
+ const w=Math.round(9/df),st=Math.max(1,w>>3),bg=new Float64Array(L.length);let pv=0;for(let i=0;i<L.length;i+=st){const v=med(L.subarray(Math.max(0,i-w),Math.min(L.length,i+w)));for(let j=0;j<st&&i+j<L.length;j++)bg[i+j]=pv&&i?pv+(v-pv)*j/st:v;pv=v}
+ const p=new Float64Array(L.length);for(let i=0;i<p.length;i++)p[i]=L[i]-bg[i];return{df,L,p}}
+/* 轉速：在馬達合理範圍內找倍頻最吻合的頻率 */
+function findShaft(ls,hzMode,vf){let R;
+ if(hzMode==='50')R=[[23.7,25,'50 Hz、4 極',50]];else if(hzMode==='60')R=[[28.4,30,'60 Hz、4 極',60]];
+ else if(hzMode==='vf'&&vf>0)R=[[vf/2*.94,vf/2*1.0,'變頻 '+vf+' Hz、4 極',vf]];
+ else R=[[23.7,25,'50 Hz、4 極',50],[28.4,30,'60 Hz、4 極',60]];
+ const H=20,sc=f=>{let s=0,hit=0;for(let h=1;h<=H;h++){const c=f*h,w=.12+.012*h;if(c>780)break;let m=-9;for(let i=Math.floor((c-w)/ls.df);i<=Math.ceil((c+w)/ls.df);i++)if(ls.p[i]>m)m=ls.p[i];const q=Math.max(0,Math.min(20,m)-7);s+=q;if(q>5)hit++}return{s,hit}};
+ const base=[];for(let f=17;f<34;f+=.04)base.push(sc(f).s);const mb=med(base),mad=med(base.map(v=>Math.abs(v-mb)))||1;
+ let best=null;const each=[];for(const[lo,hi,n,hz]of R){let b=null;for(let f=lo;f<=hi;f+=.01){const q=sc(f);if(!b||q.s>b.s)b={f,s:q.s,hit:q.hit,name:n,hz}}b.z=(b.s-mb)/(1.4826*mad);each.push(b);if(!best||b.s>best.s)best=b}
+ const pr=(f,w)=>{let m=-9;for(let i=Math.floor((f-w)/ls.df);i<=Math.ceil((f+w)/ls.df);i++)if(ls.p[i]>m)m=ls.p[i];return m};
+ const strong=each.map(b=>{let q=null;for(let i=Math.ceil(b.hz/2*.94/ls.df);i*ls.df<=b.hz/2;i++)if(!q||ls.p[i]>q.v)q={f:i*ls.df,v:ls.p[i]};return{...b,f:q.f,v1:q.v,v2:pr(q.f*2,.3)}}).filter(b=>b.v1>14&&b.v2>8).sort((a,b)=>b.v1-a.v1)[0];
+ const ok=best.hit>=3&&best.z>2.5,u=!ok&&strong?strong:best;
+ return{f:u.f,name:u.name,hz:u.hz,z:best.z,hits:best.hit,ok:ok||!!strong,alt:each}}
+/* 間隔固定的程度：包絡在 1～6 個週期後的自相關平均（真的規律才會高） */
+function steady(P,k,a,b,f){const e=flat(cut(P.E[k],EFS,a,b)),n=e.length,m=stat(e).mean;let v0=0;const z=new Float64Array(n);for(let i=0;i<n;i++){z[i]=e[i]-m;v0+=z[i]**2}v0/=n;let best=0;
+ for(let q=f*.985;q<=f*1.015;q+=f*.0015){let s=0;for(let h=1;h<=6;h++){const L=Math.round(h*EFS/q);let c=0;for(let i=0;i+L<n;i++)c+=z[i]*z[i+L];s+=c/(n-L)/v0}if(s/6>best)best=s/6}return best}
+/* 整支影片前處理 */
+function prepare(x){const dur=x.length/FS,E={hi:envelope(x,3000,8000),mid:envelope(x,1000,3000)},st=.1,n=Math.floor(dur/st),tl=new Float64Array(n);
+ const full=envelope(x,150,10000);for(let i=0;i<n;i++)tl[i]=db(stat(cut(E.hi,EFS,i*st,(i+1)*st)).mean);
+ const fl=new Float64Array(n);for(let i=0;i<n;i++)fl[i]=db(stat(cut(full,EFS,i*st,(i+1)*st)).mean);
+ /* 運轉區間：低於最大值很多的安靜段（啟動前、停機後）不算 */
+ const s=Float64Array.from(fl).sort(),p90=s[Math.floor(n*.9)]||0,p60=s[Math.floor(n*.6)]||0,th=Math.min(p60-9,p90-12);let a=0,b=n;const run=[];
+ {let c=0,s0=0,best=[0,n],bl=0;for(let i=0;i<=n;i++){if(i<n&&fl[i]>th){if(!c)s0=i;c=i-s0+1;}else if(i===n||(fl.slice(i,i+5).every(v=>v<=th))){if(c>bl){bl=c;best=[s0,s0+c]}c=0}}a=best[0]*st;b=best[1]*st}
+ if(b-a<2){a=0;b=dur}return{x,dur,E,tl,fl,step:st,run:[a,b]}}
+/* 一段的敲擊特徵 */
+function hits(P,a,b,fr){const out=[];for(const k of['hi','mid']){const e=cut(P.E[k],EFS,a,b);if(e.length<EFS*.8)continue;const s=stat(e),fe=flat(e),fs2=stat(fe),q=envSpec(fe),m=[];for(let i=Math.ceil(10/q.df);i<Math.floor(200/q.df);i++)m.push(q.a[i]);const bg=med(m)||1e-9;
+  const w=Math.max(.35,1/(b-a)),d=[1,2,3,4,5,6].map(h=>fr?near(q,fr*h,w).v:0);let top={f:0,v:0};for(let i=Math.ceil(10/q.df);i<Math.floor(200/q.df);i++)if(q.a[i]>top.v)top={f:i*q.df,v:q.a[i]};
+  let pk=0;for(const v of fe)if(v>pk)pk=v;out.push({k,cv:fs2.cv,crest:pk/fs2.mean,level:db(s.mean),d,bg,top})}
+ return out}
+/* 自動找異音候選段 */
+function candidates(P,fr){const[ra,rb]=P.run,W=2,S=.25,L=[];for(let t=ra;t+W<=rb+.01;t+=S){const h=hits(P,t,t+W,fr);if(!h.length)continue;const g=h[0];L.push({a:t,b:t+W,cv:g.cv,lv:g.level,per:fr?Math.max(g.d[0],g.d[1]*.9,g.d[2]*.9):0,bg:g.bg})}
+ if(!L.length)return[];const mc=med(L.map(q=>q.cv)),ml=med(L.map(q=>q.lv));
+ for(const q of L){q.start=q.a<ra+3&&ra>.5;q.s=Math.max(0,q.cv-mc)*2+Math.max(0,q.per-.12)*6+Math.max(0,q.lv-ml-3)*.03-(q.start?.9:0)}
+ const o=[];for(const q of[...L].sort((m,n)=>n.s-m.s)){if(q.s<.3)break;if(o.every(z=>q.a>=z.b||q.b<=z.a))o.push(q);if(o.length===3)break}return o}
+/* 最平穩的一段當正常段 */
+function calm(P,av,fr){const[ra,rb]=P.run;let best=null;const W=Math.min(4,(rb-ra)/3);if(W<1)return null;for(let t=ra;t+W<=rb;t+=.25){if(av&&t<av[1]+.2&&t+W>av[0]-.2)continue;const e=cut(P.E.hi,EFS,t,t+W),s=stat(flat(e)),d=fr?Math.max(near(envSpec(e),fr,.4).v,near(envSpec(e),fr*2,.4).v):0,q=s.cv+d*2+(t<ra+3&&ra>.5?.6:0);if(!best||q<best.q)best={a:t,b:t+W,q}}return best&&[best.a,best.b]}
+const TYPES={
+ nodrive:{n:'馬達轉、泵浦沒轉',s:'動力沒有傳到泵浦',c:[['聯軸器','彈性體、鍵、輪轂固定螺絲、兩側軸端','中'],['先用手轉泵浦軸','轉不動表示泵浦可能先卡死，只換聯軸器會再壞','—'],['軸或鍵斷裂','檢查軸端和鍵槽','低']]},
+ stop:{n:'馬達和泵浦都沒轉',s:'不是異音分析的範圍，先查電氣和是否卡死',c:[['電源與馬達保護','電壓、缺相、過載跳脫','—'],['泵浦是否卡死','斷電後用手轉軸','—']]},
+ rev1:{n:'每轉一次的規律敲擊',s:'問題較可能在跟著軸轉的單一位置',c:null},
+ vane:{n:'每轉數次的規律敲擊',s:'問題較可能跟轉子葉片或轉子齒形通過有關',c:null},
+ peri:{n:'固定間隔、但跟轉速不成整數倍',s:'較像軸承或其他轉速的零件，要有軸承型號才能確認',c:[['軸承','用手轉檢查間隙和異音','中低'],['旁邊的設備','停下旁邊設備再錄一次','低']]},
+ loose:{n:'不規則的間歇碰撞',s:'較像有零件鬆動或互相碰觸',c:[['風扇與止付螺絲','軸上磨痕、葉片和風扇罩摩擦痕','中低'],['風扇罩、護罩、外掛件','固定螺絲是否鬆動','中低'],['聯軸器','間隙、彈性體','低']]},
+ none:{n:'沒有找到明顯的敲擊特徵',s:'不代表機器正常，建議補錄或補資料',c:[['重新錄音','馬達側、泵浦側各錄 15 秒，錄音時不要說話','—'],['和同型號正常機比對','用聲音庫的錄音','—']]}};
+const BYFAM={R5:{rev1:[['葉片','卡住、缺角、裂痕，以及轉子槽狀況','中低'],['聯軸器','磨損、間隙、鍵和輪轂','中低'],['軸承','用手轉檢查間隙和異音','低']],vane:[['葉片與汽缸','葉片磨損、汽缸壁震紋','中低'],['油','油位、油色、是否混入液體','中低'],['軸承','用手轉檢查間隙和異音','低']]},
+ COBRA:{rev1:[['聯軸器','磨損、間隙、鍵和輪轂','中低'],['螺桿轉子','積垢、碰觸痕跡','中低'],['同步齒輪、軸承','齒面、間隙、齒輪油','低']],vane:[['同步齒輪','齒面磨損、齒輪油狀況','中低'],['螺桿轉子','積垢、碰觸痕跡','中低'],['軸承','用手轉檢查間隙和異音','低']]},
+ MINK:{rev1:[['爪式轉子','碰觸痕跡、異物','中低'],['聯軸器','磨損、間隙、鍵和輪轂','中低'],['同步齒輪、軸承','齒面、間隙、齒輪油','低']],vane:[['爪式轉子','間隙、碰觸痕跡、積垢','中低'],['同步齒輪','齒面磨損、齒輪油狀況','中低'],['軸承','用手轉檢查間隙和異音','低']]}};
+/* 主要分析：m＝{family,pump,hzMode,vf}，seg、base 沒給就自動找 */
+function analyse(P,m,seg,base){const[ra,rb]=P.run;const notes=[];
+ const ls=lowSpec(P.x,ra,rb);let sh=findShaft(ls,m.hzMode,m.vf),mains=[100,120].map(f=>({f,p:Math.max(...ls.p.subarray(Math.floor((f-.4)/ls.df),Math.ceil((f+.4)/ls.df)+1))})).sort((a,b)=>b.p-a.p)[0];
+ const spin=m.pump==='yes'||m.pump==='unknown';
+ let cs=candidates(P,sh.ok?sh.f:0);
+ /* 頻譜不夠確定時，用敲擊間隔再確認一次轉速 */
+ const refine=(a,b)=>{const e=cut(P.E.hi,EFS,a,b);if(e.length<EFS)return null;const q=envSpec(flat(e));let r=null;for(const z of sh.alt){const lo=z.hz/2*.94,hi=z.hz/2;for(let f=lo;f<=hi;f+=.02){let s=0;for(let h=1;h<=4;h++)s+=near(q,f*h,.1).v;if(!r||s>r.s)r={f,s,name:z.name,hz:z.hz}}}return r};
+ if(!seg&&!cs.length&&spin){/* 沒有轉速也掃一次 */cs=candidates(P,0)}
+ const s=seg||(cs[0]?[cs[0].a,cs[0].b]:calm(P,null)||[ra,Math.min(rb,ra+2)]);
+ const rf=refine(s[0],s[1]);let from='頻譜';if(rf&&rf.s>.7&&(!sh.ok||Math.abs(rf.f-sh.f)>.4&&rf.s>1)){sh={...sh,f:rf.f,name:rf.name,hz:rf.hz,ok:true};from='敲擊間隔'}else if(rf&&sh.ok&&rf.s>.7&&Math.abs(rf.f-sh.f)<=.4)from='頻譜和敲擊間隔';
+ const bs=base||calm(P,s,sh.ok?sh.f:0),H=hits(P,s[0],s[1],sh.ok?sh.f:0),B=bs?hits(P,bs[0],bs[1],sh.ok?sh.f:0):[];
+ const g=H.length>1&&Math.max(...H[1].d)>Math.max(...H[0].d)*1.3?H[1]:H[0],b0=B.find(q=>g&&q.k===g.k);
+ let type='none',per=0;const conf={};
+ if(m.pump==='no')type='nodrive';else if(m.pump==='stop')type='stop';
+ else if(g){const d=g.d,mx=Math.max(d[0],d[1],d[2],d[3]),thr=Math.max(.2,g.bg*3.2);
+  const sta=f=>{g.st=steady(P,g.k,s[0],s[1],f);return g.st>=.14},k1=d.indexOf(mx)+1;
+  if(sh.ok&&d[0]>=thr&&d[0]>=d[2]*.75&&sta(sh.f)){type='rev1';per=1}
+  else if(sh.ok&&mx>=thr&&k1>1&&sta(sh.f*k1)){type='vane';per=k1}
+  else if(g.top.v>=Math.max(.28,g.bg*4.5)&&g.top.f>12&&(s[1]-s[0])>=1.8&&sta(g.top.f)){type='peri';per=0}
+  else if(H[0].cv>Math.max(.35,(B[0]?B[0].cv:.2)*1.5)&&H[0].crest>2.5)type='loose'}
+ if(type==='loose')notes.push('人聲、手機碰撞也會有這種特徵，請先重聽這一段確認');
+ if(s[1]-s[0]<1.5)notes.push('選的時間太短（建議 2 秒以上）');
+ if(P.dur<10)notes.push('影片只有 '+P.dur.toFixed(1)+' 秒，建議 15 秒以上');
+ if(spin&&!sh.ok)notes.push('聽不出明確的轉速，請填電源頻率或變頻 Hz');
+ if(m.family!=='R5'&&sh.ok)notes.push('推估的是馬達轉速；轉子實際轉速要看齒輪比');
+ if(m.pump==='unknown')notes.push('還不確定泵浦有沒有在轉，請先確認');
+ const c=TYPES[type].c||(BYFAM[m.family]||BYFAM.R5)[type]||[];
+ const r2=q=>q&&q.map(v=>+v.toFixed(2));return{type,per,seg:r2(s),base:r2(bs),run:r2(P.run),dur:P.dur,shaft:sh.ok&&m.pump!=='stop'?{f:+sh.f.toFixed(2),rpm:Math.round(sh.f*60/10)*10,name:sh.name,hz:sh.hz,from}:null,
+  mains:mains.p>14?mains.f:0,gap:sh.ok&&per?+(1000/sh.f/per).toFixed(1):type==='peri'?+(1000/g.top.f).toFixed(1):0,topf:type==='peri'?+g.top.f.toFixed(1):0,
+  up:g&&b0?+(g.level-b0.level).toFixed(0):null,cv:g?+g.cv.toFixed(2):0,st:g&&g.st?+g.st.toFixed(2):0,depth:g?g.d.map(v=>+v.toFixed(2)):[],band:g?g.k:'hi',checks:c.map(q=>[...q]),notes,cands:cs.map(q=>[+q.a.toFixed(2),+q.b.toFixed(2)])}}
+/* 給畫面和存檔用的縮圖資料 */
+function charts(P,R){const n=Math.min(600,P.tl.length),k=P.tl.length/n,tl=[];for(let i=0;i<n;i++){let m=-200;for(let j=Math.floor(i*k);j<Math.max(Math.floor(i*k)+1,Math.floor((i+1)*k))&&j<P.tl.length;j++)m=Math.max(m,P.tl[j]);tl.push(+m.toFixed(1))}
+ const e=P.E[R.band],rev=R.shaft?1/R.shaft.f:.04;let best=R.seg[0],bv=-1;const W=Math.min(R.type==='loose'?1.6:rev*9,R.seg[1]-R.seg[0]);for(let t=R.seg[0];t+W<=R.seg[1]+1e-6;t+=.05){const s=stat(cut(e,EFS,t,t+W));const q=R.type==='loose'?s.mean*s.cv:s.mean;if(q>bv){bv=q;best=t}}
+ const z=cut(e,EFS,best,best+W),c=Math.max(1,Math.floor(z.length/420)),zo=[];let pk=0,pi=0;for(let i=0;i<z.length;i+=c){let m=0;for(let j=i;j<i+c&&j<z.length;j++)m=Math.max(m,z[j]);if(m>pk){pk=m;pi=i}zo.push(m)}
+ const sp=(a,b)=>{const L=lowSpec(P.x,a,b),o=[];for(let f=10;f<400;f+=1){const i=Math.floor(f/L.df),j=Math.ceil((f+1)/L.df);let m=-200;for(let q=i;q<=j;q++)m=Math.max(m,L.L[q]);o.push(+m.toFixed(1))}return o};
+ return{tl,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
+/* ---------- 共用工具（同消防、線上 SOP） ---------- */
+const APPVER='v0.1.0';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date()),nowIso=()=>new Date().toISOString();
+const clone=o=>JSON.parse(JSON.stringify(o));
+const num=(v,d)=>Number.isFinite(+v)?(+v).toFixed(d===undefined?1:d).replace(/\.0+$/,''):'';
+function toast(m){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)}
+function withTimeout(p,ms,l){return Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error((l||'操作')+'逾時（'+ms/1000+' 秒）')),ms))])}
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const adminHash=pw=>sha('svc-portal:'+pw),pinHash=p=>sha('fsd:pin:'+p);
+const IDB={db:null,open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{const r=indexedDB.open('noise86',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+ async get(k){const d=await this.open();return new Promise(res=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(undefined)})},
+ async set(k,v){const d=await this.open();return new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})}};
+const isMissing=e=>e&&(e.name==='NotFoundError'||e.name==='TypeMismatchError');
+async function readJSON(dir,name,app){let fh;
+ try{fh=await withTimeout(dir.getFileHandle(name),8000,'讀取 '+name)}catch(e){return isMissing(e)?{state:'missing'}:{state:'bad',err:e.message||String(e)}}
+ try{const f=await withTimeout(fh.getFile(),8000,'讀取 '+name);if(!f.size)return{state:'bad',err:'0 KB 空檔'};
+  let d;try{d=JSON.parse((await withTimeout(f.text(),8000,'讀取 '+name)).replace(/^\uFEFF/,''))}catch(e){return{state:'bad',err:'內容不完整或格式錯誤'}}
+  if(!d||typeof d!=='object'||(app&&d.app!==app))return{state:'bad',err:'不是本系統的檔案'};
+  return{state:'ok',data:d}}catch(e){return{state:'bad',err:e.message||String(e)}}}
+async function writeFile(dir,name,data){const h=await dir.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(data);await w.close()}
+const writeJSON=(d,n,o)=>writeFile(d,n,new Blob([JSON.stringify(o)],{type:'application/json'}));
+async function subdir(dir,name,create){try{return await dir.getDirectoryHandle(name,create?{create:true}:undefined)}catch(e){if(isMissing(e)&&!create)return null;throw e}}
+function dialog(html,onOk,ok){return new Promise(res=>{const m=document.createElement('div');m.className='mask';m.innerHTML=`<div class="dlg" role="dialog" aria-modal="true">${html}<div class="row end"><button class="btn o" data-x="c">取消</button><button class="btn" data-x="ok">${esc(ok||'確定')}</button></div></div>`;document.body.appendChild(m);const f=m.querySelector('input,select,textarea');if(f)f.focus();let busy=false;
+ const go=async()=>{if(busy)return;busy=true;try{const v=await onOk(m);if(v!==false&&v!==undefined){m.remove();res(v)}}finally{busy=false}};
+ m.addEventListener('keydown',e=>{if(e.key==='Escape'){m.remove();res(null)}if(e.key==='Enter'&&!e.isComposing&&e.target.tagName==='INPUT'){e.preventDefault();go()}});
+ m.addEventListener('click',e=>{const x=e.target.dataset.x;if(x==='c'){m.remove();res(null)}if(x==='ok')go()})})}
+const pickFiles=(accept,multi)=>new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=accept||'';i.multiple=!!multi;i.onchange=()=>res([...i.files]);i.oncancel=()=>res([]);i.click()});
+const csvCell=v=>{let s=String(v??'');if(typeof v!=='number'&&/^[=+\-@\t\r\n]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+
+/* ---------- 選項與問題 ---------- */
+const FAMS=['R5','COBRA','MINK'];
+const PUMP=[['yes','有'],['no','馬達轉、泵浦沒轉'],['stop','都沒轉'],['unknown','不知道']];
+const HZ=[['auto','不知道，由系統推估'],['60','60 Hz'],['50','50 Hz'],['vf','變頻，自行輸入']];
+const CAUSE=['葉片','聯軸器','軸承','轉子','同步齒輪','風扇／護罩鬆動','液體或異物','油或潤滑','馬達','安裝或配管','其他設備的聲音','查無異常','其他'];
+const ORG=['Repair Shop','現場服務','當地 Busch','客戶自行檢查'];
+const HIT=['待比對','類型和零件都對','只有類型對','不對'];
+const STAT={new:['待判讀','b'],ask:['等客戶回覆','y'],shop:['等待回廠拆檢','b'],ext:['等待外部調查','y'],found:['原因已確認','g'],closed:['已結案','x']};
+const lab=(L,v)=>(L.find(q=>q[0]===v)||['',''])[1];
+const hitType=c=>c.r&&['rev1','vane','peri','loose'].includes(c.r.type);
+const segT=c=>c.r?Math.round(c.r.seg[0]):0;
+const QS=[
+ {id:'spin',on:c=>c.pump==='unknown',why:'泵浦有沒有轉，判斷方向完全不同',z:()=>'馬達運轉時，泵浦有沒有跟著轉？',e:()=>'When the motor runs, does the pump rotate as well?'},
+ {id:'when',on:c=>hitType(c)&&c.r.seg[0]>c.r.run[0]+3,why:'異音在運轉中才出現，要確認當下的操作',z:c=>`影片 ${segT(c)} 秒左右，現場有沒有開閥、切換負載或吸入液體？`,e:c=>`At about ${segT(c)} seconds in the video, was a valve opened, the load changed, or liquid drawn in?`},
+ {id:'hz',on:c=>c.hzMode==='auto'&&(!c.r||!c.r.shaft||c.family!=='R5'),why:'COBRA、MINK 或聽不出轉速時必問',z:()=>'電源是 50 或 60 Hz？若有變頻器，當下是多少 Hz？',e:()=>'Is the supply 50 or 60 Hz? If a frequency inverter is used, what was the frequency at that time?'},
+ {id:'sn',on:c=>!c.sn||!c.model,why:'查配置和保養週期',z:()=>'泵浦型號、序號和運轉時數？',e:()=>'Pump model, serial number and running hours?'},
+ {id:'stopq',on:c=>c.pump==='no',why:'分辨是先卡死還是聯軸器先壞',z:()=>'停轉之前有沒有異常聲音、過熱或跳脫？',e:()=>'Before the pump stopped rotating, was there any unusual noise, overheating or motor trip?'},
+ {id:'oil',on:c=>c.family==='R5'&&c.pump!=='stop',fam:'R5',why:'R5 油式泵必問',z:()=>'目前油位、油色，以及上次換油日期？',e:()=>'Current oil level and colour, and the date of the last oil change?'},
+ {id:'cool',on:c=>c.family!=='R5'&&c.pump!=='stop',fam:'dry',why:'乾式泵要看齒輪油和冷卻',z:()=>'齒輪油油位、上次更換日期，以及冷卻是否正常？',e:()=>'Gear oil level, date of the last change, and is the cooling working normally?'},
+ {id:'often',on:c=>hitType(c)||(c.r&&c.r.type==='none'),why:'分辨持續性損壞或一次性事件',z:()=>'每次啟動都會發生，還是偶爾出現？從什麼時候開始？',e:()=>'Does it happen at every start or only occasionally? When did it begin?'},
+ {id:'fan',on:c=>c.r&&c.r.type==='loose',why:'不規則碰撞聲要先排除風扇',z:()=>'停機並斷電後，風扇或風扇罩有沒有鬆動、摩擦痕？',e:()=>'With the machine stopped and the power isolated, is the fan or fan cover loose, or are there rubbing marks?'},
+ {id:'load',on:c=>c.r&&c.r.type==='none',why:'空載和抽氣的聲音不同',z:()=>'錄影時是空載，還是正在抽氣？入口壓力大約多少？',e:()=>'Was the pump running without load or evacuating when the video was taken? What was the approximate inlet pressure?'},
+ {id:'temp',on:()=>false,why:'確認有沒有過載或過熱',z:()=>'目前馬達電流和泵浦溫度是多少？和平常比有沒有變高？',e:()=>'What are the current motor current and pump temperature? Are they higher than usual?'},
+ {id:'side',on:c=>c.r&&c.r.type==='peri',why:'聲音可能來自旁邊的設備',z:()=>'錄影時，旁邊還有哪些設備在運轉？',e:()=>'Which other machines were running nearby when the video was taken?'}];
+const qShow=c=>QS.filter(q=>!q.fam||(q.fam==='R5')===(c.family==='R5'));
+const askOn=c=>c.ask&&c.ask.ids?c.ask.ids:qShow(c).filter(q=>q.on(c)).map(q=>q.id);
+function askText(c,lang){const L=qShow(c).filter(q=>askOn(c).includes(q.id)),m=[c.family,c.model].filter(Boolean).join(' ')||(lang==='en'?'the pump':'泵浦'),re=!c.ask||c.ask.re!==false;
+ if(lang==='en')return`Hello,\n\nThank you for the video. To help us assess the noise from ${m}, could you please confirm the following?\n\n${L.map((q,i)=>(i+1)+'. '+q.e(c)).join('\n')}${re?'\n\nIf you can record again, please take 15 seconds on the motor side and 15 seconds on the pump side, without talking, and send the original file.':''}\n\nFor your safety, please keep your distance while recording and keep hands away from the inlet, coupling and fan.\n\nThank you.`;
+ return`您好，影片已收到，謝謝。為了協助判斷 ${m} 的異音，想再跟您確認：\n\n${L.map((q,i)=>(i+1)+'. '+q.z(c)).join('\n')}${re?'\n\n若方便重錄，請在馬達側和泵浦側各錄 15 秒，錄音時不要說話，並傳原始檔。':''}\n\n安全提醒：請保持距離拍攝，手不要靠近進氣口、聯軸器和風扇。`}
+
+/* ---------- 狀態與權限 ---------- */
+const S={root:null,perm:'',loading:false,err:'',shared:null,bad:[],cases:{},norm:{},who:null,view:'list',id:'',trial:null,q:'',lang:'zh',sel:'seg',busy:'',P:null,Pid:'',url:'',urlId:'',vErr:''};
+const cur=()=>S.id==='trial'?S.trial:S.cases[S.id];
+const isTrial=()=>S.id==='trial';
+const lv=()=>S.who?S.who.lv:0;/* 3 管理者、2 Repair Shop 排程、1 Repair Shop 工程師 */
+const canEdit=()=>isTrial()||(lv()>=2&&S.perm==='ok');
+const canInsp=()=>!isTrial()&&lv()>=1&&S.perm==='ok';
+const shut=c=>c.status==='closed';
+function levelOf(p){const r=[].concat(p.roles||[],p.role||[]);return r.includes('rsSched')?2:r.includes('rs')?1:0}
+
+/* ---------- 資料夾與登入 ---------- */
+async function pick(){if(!window.showDirectoryPicker){alert('這個瀏覽器不支援選擇資料夾，請用電腦的 Edge 或 Chrome。手機可以用「先試分析」。');return}
+ try{const h=await window.showDirectoryPicker({id:'noise86',mode:'read'});await IDB.set('root',h);await useRoot(h,true)}catch(e){if(e.name!=='AbortError'){S.err='選資料夾失敗：'+e.message;render()}}}
+async function useRoot(h,ask){S.root=h;S.err='';
+ try{let p=await withTimeout(h.queryPermission({mode:'read'}),6000,'權限查詢');if(p!=='granted'&&ask)p=await withTimeout(h.requestPermission({mode:'read'}),30000,'要求授權');
+  if(p!=='granted'){S.perm='need';render();return}S.perm='ok';await loadAll()}catch(e){S.perm='need';S.err=e.message;render()}}
+async function ensureW(){let p=await withTimeout(S.root.queryPermission({mode:'readwrite'}),6000,'權限查詢');if(p!=='granted')p=await withTimeout(S.root.requestPermission({mode:'readwrite'}),30000,'要求寫入授權');if(p!=='granted')throw new Error('沒有寫入權限')}
+async function readDir(name,app){const o={},d=await subdir(S.root,name,false);if(!d)return o;const L=[];
+ for await(const[n,h]of d.entries())if(h.kind==='file'&&/\.json$/i.test(n))L.push(n);
+ for(let i=0;i<L.length;i+=8)await Promise.all(L.slice(i,i+8).map(async n=>{const r=await readJSON(d,n,app);if(r.state!=='ok'){S.bad.push([name+'/'+n,r.err||'讀不到']);return}
+  if(r.data.id+'.json'!==n||!/^N[VN]-\d{4}-\d{3,}$/.test(r.data.id)){S.bad.push([name+'/'+n,'檔名與內容不符，可能是 OneDrive 衝突副本，已略過']);return}o[r.data.id]=r.data}));return o}
+async function loadAll(){S.loading=true;S.bad=[];render();
+ try{S.shared=null;const sh=await readJSON(S.root,'_共用設定.json','shared-settings');
+  if(sh.state==='ok')S.shared=sh.data;else{if(sh.state==='bad')S.bad.push(['_共用設定.json',sh.err]);
+   const fh=await IDB.get('sharedFile');if(fh)try{if(await withTimeout(fh.queryPermission({mode:'read'}),6000,'權限查詢')==='granted'){const j=JSON.parse((await(await withTimeout(fh.getFile(),8000,'讀取共用設定')).text()).replace(/^\uFEFF/,''));if(j.app==='shared-settings')S.shared=j}}catch(e){}}
+  S.cases=await readDir('cases','noise-case');S.norm=await readDir('normals','noise-normal');checkWho()}catch(e){S.err='讀取資料夾失敗：'+e.message;S.perm='need'}
+ S.loading=false;if(S.id&&!cur()){S.id='';S.view='list'}render()}
+function checkWho(){let w=null;try{w=JSON.parse(sessionStorage.getItem('noise_who')||'null')}catch(e){}
+ S.who=null;if(!w||!S.shared||!w.h)return;
+ if(w.h===S.shared.adminHash)S.who={name:'管理者',lv:3,h:w.h};
+ else{const p=(S.shared.people||[]).find(x=>x.name===w.name&&x.active!==false&&x.pin&&x.pin===w.h);if(p&&levelOf(p))S.who={name:p.name,lv:levelOf(p),h:p.pin}}}
+async function getShared(){if(S.shared)return true;
+ const fh0=await IDB.get('sharedFile');if(fh0)try{if(await withTimeout(fh0.requestPermission({mode:'read'}),30000,'要求授權')==='granted'){const j=JSON.parse((await(await fh0.getFile()).text()).replace(/^\uFEFF/,''));if(j.app==='shared-settings'&&j.adminHash){S.shared=j;return true}}}catch(e){}
+ const ok=await dialog('<h3>選擇共用設定檔</h3><p>這台電腦第一次使用，要指定入口網站的共用設定檔，才能驗證密碼：</p><p><b>Service System → 01_共用設定 → 共用設定.json</b></p><p class="hint">只讀取，不會修改。選一次就會記住。</p>',()=>true,'選擇檔案');if(!ok)return false;
+ try{const[fh]=await window.showOpenFilePicker({types:[{description:'共用設定',accept:{'application/json':['.json']}}]});const j=JSON.parse((await(await fh.getFile()).text()).replace(/^\uFEFF/,''));
+  if(j.app!=='shared-settings'||!j.adminHash){alert('這個檔案不是入口網站的共用設定.json。');return false}S.shared=j;await IDB.set('sharedFile',fh);return true}catch(e){if(e.name!=='AbortError')alert('讀取失敗：'+e.message);return false}}
+async function login(){if(!await getShared())return;
+ const ppl=(S.shared.people||[]).filter(p=>p.active!==false&&p.pin&&levelOf(p));
+ const r=await dialog(`<h3>登入</h3><label class="f">身分<select id="lw"><option value="">管理者</option>${ppl.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}（${levelOf(p)===2?'Repair Shop 排程':'Repair Shop 工程師'}）</option>`).join('')}</select></label><label class="f"><span id="lt">管理密碼或個人 PIN</span><input id="lp" type="password" autocomplete="current-password"></label><p class="hint">Repair Shop 工程師只能填拆檢結果。</p>`,async m=>{
+  const n=m.querySelector('#lw').value,v=m.querySelector('#lp').value;let w=null;
+  if(!n){const h=await adminHash(v);if(h===S.shared.adminHash)w={name:'管理者',lv:3,h}}
+  else{const h=await pinHash(v),p=ppl.find(x=>x.name===n);if(p&&p.pin===h)w={name:n,lv:levelOf(p),h}}
+  if(!w){m.querySelector('#lp').value='';m.querySelector('#lt').textContent='密碼或 PIN 錯誤，請重新輸入';return false}return w},'登入');
+ if(r){S.who=r;sessionStorage.setItem('noise_who',JSON.stringify({name:r.name,h:r.h}));render()}}
+
+/* ---------- 寫入 ---------- */
+const PATH={'noise-case':'cases','noise-normal':'normals'};
+async function save(r,min){if(lv()<min||S.perm!=='ok')throw new Error('沒有權限或尚未登入');await ensureW();
+ const d=await subdir(S.root,PATH[r.app],true),n=r.id+'.json',old=await readJSON(d,n,r.app);
+ if(old.state==='bad')throw new Error(n+' 讀不到或壞掉，為了保護資料不覆蓋');
+ if((old.state==='ok'?old.data.updatedAt:'')!==(r.updatedAt||''))throw new Error('這筆資料剛被其他電腦改過。請先按「重新讀取」再修改');
+ const x=clone(r);x.updatedAt=nowIso();x.updatedBy=S.who.name;await writeJSON(d,n,x);(r.app==='noise-case'?S.cases:S.norm)[x.id]=x;return x}
+async function newId(pre,dirName){await ensureW();const y=new Date().getFullYear(),d=await subdir(S.root,dirName,true),fd=await subdir(S.root,'files',true);let mx=0;const re=new RegExp('^'+pre+'-'+y+'-(\\d{3,})');
+ for(const q of[d,fd])for await(const[n]of q.entries()){const m=n.match(re);if(m)mx=Math.max(mx,+m[1])}return pre+'-'+y+'-'+String(mx+1).padStart(3,'0')}
+async function saveFile(id,file,name){const d=await subdir(await subdir(S.root,'files',true),id,true);let n=(name||file.name||'檔案').replace(/[\\/:*?"<>|#%&]+/g,'_').slice(-90);const m=n.match(/^(.*?)(\.[^.]*)?$/);let i=1,t=n;
+ for(;;){try{await d.getFileHandle(t);t=m[1]+'_'+(++i)+(m[2]||'')}catch(e){if(isMissing(e))break;throw e}}await writeFile(d,t,file);return t}
+async function getFile(id,n){const f=await subdir(S.root,'files'),d=f&&await subdir(f,id);if(!d)throw new Error('找不到檔案資料夾');return withTimeout((await d.getFileHandle(n)).getFile(),20000,'讀取檔案')}
+async function guard(fn){try{const r=await fn();return r===undefined?true:r}catch(e){alert('沒有完成：'+e.message);return false}}
+async function shrink(f){const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+
+/* ---------- 取出聲音 ---------- */
+const MAXMB=300,MAXSEC=300;
+async function decode(file){if(file.size>MAXMB*1048576)throw new Error('檔案超過 '+MAXMB+' MB，請先剪短');const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;let b;
+ try{b=await new O(1,1,FS).decodeAudioData(await file.arrayBuffer())}catch(e){throw new Error('讀不到這個檔案的聲音。可能沒有聲音，或格式不支援；請改用 MP4、M4A 或 WAV')}
+ if(b.duration<1.5)throw new Error('聲音太短，至少要 2 秒');const n=Math.min(b.length,MAXSEC*FS),x=new Float32Array(n);
+ for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/b.numberOfChannels}
+ let mx=0;for(let i=0;i<n;i+=7){const v=Math.abs(x[i]);if(v>mx)mx=v}if(mx<1e-4)throw new Error('這個檔案沒有聲音');return x}
+const tick=()=>new Promise(r=>setTimeout(r,30));
+async function busy(t,fn){S.busy=t;render();await tick();try{return await fn()}finally{S.busy='';render()}}
+function run(P,c,seg,base){const r=analyse(P,c,seg,base);r.ch=charts(P,r);r.ver=APPVER;r.at=nowIso();r.manual=!!seg;return r}
+function setUrl(id,file){if(S.url)URL.revokeObjectURL(S.url);S.url=file?URL.createObjectURL(file):'';S.urlId=file?id:'';S.vErr=''}
+async function loadVideo(c){if(isTrial()||S.urlId===c.id||!c.file)return;try{const f=await getFile(c.id,c.file);if(S.id!==c.id)return;setUrl(c.id,f);const h=$('#vbox');if(h)h.innerHTML=videoHtml(c)}catch(e){S.vErr='讀不到影片：'+e.message;const h=$('#vbox');if(h)h.innerHTML=videoHtml(c)}}
+async function needP(c){if(S.Pid===c.id&&S.P)return S.P;const f=isTrial()?S.trialFile:await getFile(c.id,c.file);S.P=prepare(await decode(f));S.Pid=c.id;return S.P}
+
+/* ---------- 新增案件 ---------- */
+const F={file:null,family:'R5',model:'',sn:'',cust:'',hzMode:'auto',vf:'',pump:'',ref:'',note:''};
+function readForm(){for(const k of['family','model','sn','cust','hzMode','vf','pump','ref','note']){const e=$('#f_'+k);if(e)F[k]=e.value.trim()}}
+async function start(trial){readForm();if(!F.file)return alert('請先選影片或錄音檔。');if(!F.pump)return alert('請選「泵浦有沒有在轉」。看畫面判斷，不確定就選「不知道」。');
+ if(F.hzMode==='vf'&&!(+F.vf>=5&&+F.vf<=120))return alert('請輸入變頻器頻率（5～120 Hz）。');
+ const file=F.file,base={app:'noise-case',v:1,family:F.family,model:F.model,sn:F.sn,cust:F.cust,hzMode:F.hzMode,vf:F.hzMode==='vf'?+F.vf:0,pump:F.pump,ref:F.ref,note:F.note,date:today(),status:'new',ask:null,reply:'',insp:{},createdAt:nowIso(),createdBy:S.who?S.who.name:'試分析'};
+ await guard(async()=>{if(!trial)await ensureW();await busy('正在取出聲音並分析…',async()=>{const P=prepare(await decode(file)),r=run(P,base);
+  if(trial){S.trial={...base,id:'試分析',file:file.name,r};S.trialFile=file;S.id='trial';S.P=P;S.Pid='試分析'}
+  else{const id=await newId('NV','cases');const fn=await saveFile(id,file);const c=await save({...base,id,file:fn,r},2);S.id=c.id;S.P=P;S.Pid=c.id}
+  setUrl(S.id==='trial'?'試分析':S.id,file);S.view='res';Object.assign(F,{file:null,model:'',sn:'',cust:'',ref:'',note:'',pump:'',vf:''})});if(!trial)toast('已存檔 '+S.id)})}
+async function update(ch,min){const c=cur();if(isTrial()){Object.assign(S.trial,ch);render();return true}const ok=await guard(()=>save({...c,...ch},min||2));if(ok)render();return ok}
+async function redo(seg,base,extra){const c={...cur(),...(extra||{})};await guard(async()=>{const r=await busy('重新分析中…',async()=>run(await needP(cur()),c,seg,base));if(!await update({...(extra||{}),r}))return;toast('已更新分析結果')})}
+
+/* ---------- 圖 ---------- */
+const line=(a,W,H,lo,hi,top)=>'M'+a.map((v,i)=>(i*W/(a.length-1)).toFixed(1)+' '+(H-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(H-(top||4))).toFixed(1)).join('L');
+function tlSvg(r){const a=r.ch.tl,W=800,H=90,s=[...a].sort((x,y)=>x-y),lo=s[Math.floor(s.length*.03)]-2,hi=s[s.length-1]+1,X=t=>(t/r.dur*W).toFixed(1),st=r.dur>120?30:r.dur>50?10:r.dur>16?5:2;let tk='';for(let t=0;t<=r.dur-st*.35;t+=st)tk+=`<text x="${t?X(t):0}" y="108" font-size="13" fill="#51606f" text-anchor="${t?'middle':'start'}">${t}${t?'':' 秒'}</text>`;
+ const box=(q,c,id)=>q?`<rect id="${id}" x="${X(q[0])}" y="0" width="${X(q[1]-q[0])}" height="90" fill="${c}"></rect>`:'';
+ return`<svg id="tl" viewBox="0 0 800 112" role="img" aria-label="聲音時間軸，異音段 ${num(r.seg[0])} 到 ${num(r.seg[1])} 秒">${box(r.base,'#d3e3fb','rb')}${box(r.seg,'#ffd3b5','rs')}<path d="${line(a,W,H,lo,hi)}" fill="none" stroke="#1f4e79" stroke-width="1.8"></path><line x1="0" x2="800" y1="90" y2="90" stroke="#9aa7b4"></line><line id="ph" x1="0" x2="0" y1="0" y2="90" stroke="#1d2733" stroke-width="1.5"></line>${tk}<text x="800" y="108" font-size="13" fill="#51606f" text-anchor="end">${num(r.dur)}</text></svg>`}
+function zoomSvg(r){const z=r.ch.zoom,W=800,H=130;let t='';if(r.shaft&&r.type!=='loose'&&r.type!=='none'){const p=1/r.shaft.f;let k=z.pk%p;for(;k<z.w;k+=p)t+=`<line x1="${(k/z.w*W).toFixed(1)}" x2="${(k/z.w*W).toFixed(1)}" y1="134" y2="146" stroke="#a3360f" stroke-width="2"></line>`}
+ return`<svg viewBox="0 0 800 150" role="img" aria-label="異音段放大">${`<path d="${line(z.p,W,H,0,1)}" fill="none" stroke="#1f4e79" stroke-width="1.6"></path><line x1="0" x2="800" y1="130" y2="130" stroke="#9aa7b4"></line>`}${t}</svg><div class="hint">${num(z.a,2)}～${num(z.a+z.w,2)} 秒${t?'；紅線＝每轉一圈的位置':''}</div>`}
+function specSvg(r){const A=r.ch.sp,B=r.ch.sb,all=[...A,...(B||[])],lo=Math.min(...all),hi=Math.max(...all)+2,W=800,H=170;let k='';for(let f=50;f<400;f+=50)k+=`<line x1="${(f-10)/390*W}" x2="${(f-10)/390*W}" y1="0" y2="170" stroke="#e3e8ee"></line><text x="${(f-10)/390*W}" y="188" font-size="13" fill="#51606f" text-anchor="middle">${f}</text>`;
+ return`<svg viewBox="0 0 800 194" role="img" aria-label="低頻頻譜">${k}${B?`<path d="${line(B,W,H,lo,hi)}" fill="none" stroke="#6b9bd8" stroke-width="1.5" stroke-dasharray="5 3"></path>`:''}<path d="${line(A,W,H,lo,hi)}" fill="none" stroke="#a3360f" stroke-width="1.6"></path><text x="800" y="188" font-size="13" fill="#51606f" text-anchor="end">Hz</text></svg><div class="hint">紅實線＝異音段，藍虛線＝正常段。只比相對高低，不是實際分貝。${r.mains?`有明顯的 ${r.mains} Hz（電源 ${r.mains/2} Hz 的 2 倍，馬達電磁聲）。`:''}</div>`}
+
+/* ---------- 畫面 ---------- */
+const tag=c=>{const s=STAT[c.status]||STAT.new;return`<span class="tag ${s[1]}">${s[0]}</span>`};
+const opt=(L,v)=>L.map(q=>{const[a,b]=Array.isArray(q)?q:[q,q];return`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`}).join('');
+const mdl=()=>{const o=S.shared&&S.shared.models,m=o&&typeof o==='object'?Object.values(o).flat():[];return[...new Set(m.map(q=>typeof q==='string'?q:q&&(q.name||q.no||q.model)).filter(Boolean))].slice(0,400)};
+function vList(){const L=Object.values(S.cases).filter(c=>!c.deleted).sort((a,b)=>b.id<a.id?-1:1),on=lv()>=2;
+ return`<h1>${on||!S.root?'新增與查詢案件':'案件清單'}</h1>${on||S.trialMode?formHtml(!on):''}${S.root&&S.perm==='ok'?`<section class="card"><div class="row"><h2>所有案件</h2><span class="sp"></span><input id="q" type="search" aria-label="搜尋案件" placeholder="搜尋型號、案號、客戶、原因" value="${esc(S.q)}"><button class="btn o" data-a="csv">匯出 CSV</button></div><div class="scroll" id="tb">${tbl(L)}</div></section>${normHtml()}`:''}`}
+function tbl(L){const q=S.q.toLowerCase().replace(/\s+/g,'');if(q)L=L.filter(c=>[c.id,c.family,c.model,c.sn,c.cust,c.ref,c.insp&&c.insp.cause,c.insp&&c.insp.note,c.r&&TYPES[c.r.type]&&TYPES[c.r.type].n,(STAT[c.status]||[''])[0]].join('|').toLowerCase().replace(/\s+/g,'').includes(q));
+ if(!L.length)return`<p class="empty">${S.q?'找不到符合的案件':'還沒有案件。匯入第一支影片就會出現在這裡。'}</p>`;
+ return`<table><thead><tr><th>案號</th><th>型號</th><th>客戶</th><th>初步判斷</th><th>實際原因</th><th>狀態</th></tr></thead><tbody>${L.map(c=>`<tr><td><button class="lnk" data-a="open" data-v="${esc(c.id)}">${esc(c.id)}</button></td><td>${esc([c.family,c.model].filter(Boolean).join(' '))}</td><td>${esc(c.cust||'—')}</td><td>${esc(c.r&&TYPES[c.r.type]?TYPES[c.r.type].n:'—')}</td><td>${c.insp&&c.insp.cause?`<b>${esc(c.insp.cause)}</b>`:'—'}</td><td>${tag(c)}</td></tr>`).join('')}</tbody></table>`}
+function formHtml(trial){return`<section class="card"><h2>${trial?'先試分析（不存檔）':'匯入新影片'}</h2><div class="cols"><div class="drop" id="drop"><b>${F.file?esc(F.file.name):'把影片或錄音拖到這裡'}</b><button class="btn" data-a="file">${F.file?'換一個檔案':'選擇檔案'}</button><span class="hint">${F.file?num(F.file.size/1048576)+' MB':'MP4、MOV、M4A、WAV，建議用原始檔'}</span></div>
+ <div class="grid"><label class="f">機種<select id="f_family">${opt(FAMS,F.family)}</select></label><label class="f">型號<input id="f_model" list="mdl" value="${esc(F.model)}" placeholder="例：RA 0100 F"><datalist id="mdl">${mdl().map(m=>`<option value="${esc(m)}">`).join('')}</datalist></label>
+ <label class="f">泵浦有沒有在轉（必填）<select id="f_pump"><option value="">看影片判斷，請選擇</option>${opt(PUMP,F.pump)}</select></label>
+ <label class="f">電源或變頻 Hz<select id="f_hzMode">${opt(HZ,F.hzMode)}</select></label><label class="f" id="vfw" ${F.hzMode==='vf'?'':'hidden'}>變頻器當下 Hz<input id="f_vf" type="number" min="5" max="120" step="0.1" value="${esc(F.vf)}"></label>
+ ${trial?'':`<label class="f">序號<input id="f_sn" value="${esc(F.sn)}"></label><label class="f">客戶<input id="f_cust" value="${esc(F.cust)}"></label><label class="f">訊息單或工單號<input id="f_ref" value="${esc(F.ref)}" placeholder="FS… 或 WO…，可留空"></label><label class="f">客戶描述<input id="f_note" value="${esc(F.note)}"></label>`}</div></div>
+ <div class="row end"><button class="btn big" data-a="${trial?'trial':'start'}">開始分析</button></div></section>`}
+function normHtml(){const L=Object.values(S.norm).filter(n=>!n.deleted);return`<section class="card"><div class="row"><h2>正常機聲音庫</h2><span class="hint">試車時錄 15 秒，先收錄，自動比對在第二期</span><span class="sp"></span>${lv()>=2?'<button class="btn o" data-a="normadd">加入正常機錄音</button>':''}</div>${L.length?`<div class="scroll"><table><thead><tr><th>編號</th><th>型號</th><th>Hz</th><th>錄音位置</th><th>日期</th><th></th></tr></thead><tbody>${L.sort((a,b)=>b.id<a.id?-1:1).map(n=>`<tr><td>${esc(n.id)}</td><td>${esc([n.family,n.model].join(' '))}</td><td>${esc(n.hz)}</td><td>${esc(n.pos)}</td><td>${esc(n.date)}</td><td><button class="btn o s" data-a="normplay" data-v="${esc(n.id)}">播放</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">還沒有錄音。</p>'}</section>`}
+const videoHtml=c=>S.url&&S.urlId===c.id?`<video id="v" src="${esc(S.url)}" controls playsinline preload="auto"></video>`:`<div class="nov">${esc(S.vErr||'讀取影片中…')}</div>`;
+function head(c){return`<div class="row ttl"><h1>${esc(c.id)}　${esc([c.family,c.model].filter(Boolean).join(' '))}</h1>${isTrial()?'<span class="tag y">試分析，不會存檔</span>':tag(c)}<span class="sp"></span>`}
+function vRes(){const c=cur();if(!c)return'';const r=c.r,T=TYPES[r.type]||TYPES.none,ed=canEdit()&&!shut(c),oc=r.cands.filter(q=>q[1]<=r.seg[0]+.3||q[0]>=r.seg[1]-.3),kv=(k,v,need)=>`<div class="kv"><span>${k}</span><b${v?'':need?' class="miss"':''}>${v?esc(v):need?'待補':'—'}</b></div>`;
+ const hz=c.hzMode==='vf'?'變頻 '+c.vf+' Hz':c.hzMode==='auto'?(r.shaft?r.shaft.hz+' Hz（系統推估）':''):c.hzMode+' Hz';
+ return`${head(c)}<button class="btn o" data-a="print">列印內部報告</button><button class="btn" data-a="goask">產生詢問文字</button></div>
+ <div class="two"><div class="left"><section class="card"><h2>影片</h2><div id="vbox">${videoHtml(c)}</div><div class="row b3"><button class="btn o" data-a="fr" data-v="-1">上一格</button><button class="btn o" data-a="fr" data-v="1">下一格</button><button class="btn o" data-a="playseg" data-v="seg">重聽異音段</button><button class="btn o" data-a="playseg" data-v="base">聽正常段</button></div></section>
+ <section class="card"><div class="row"><h2>基本資料</h2><span class="sp"></span>${ed?'<button class="btn o s" data-a="edit">修改</button>':''}</div>${kv('型號',c.model,1)}${kv('序號',c.sn,1)}${kv('泵浦有沒有在轉',c.pump==='unknown'?'':lab(PUMP,c.pump),1)}${kv('電源',hz,1)}${isTrial()?'':kv('客戶',c.cust)+kv('訊息單／工單',c.ref)+kv('客戶描述',c.note)+kv('建立',c.date+'　'+(c.createdBy||''))}</section></div>
+ <div class="right"><section class="card"><div class="row"><h2>聲音時間軸</h2>${ed?`<span class="hint">在圖上拖曳，重新選</span><span class="seg" role="group"><button data-a="sel" data-v="seg" aria-pressed="${S.sel==='seg'}">異音段</button><button data-a="sel" data-v="base" aria-pressed="${S.sel==='base'}">正常段</button></span>`:''}</div>${tlSvg(r)}<div class="lg"><span><i style="background:#ffd3b5;border-color:#a3360f"></i>異音段 ${num(r.seg[0])}～${num(r.seg[1])} 秒（${r.manual?'人工選擇':'系統找到'}）</span>${r.base?`<span><i style="background:#d3e3fb;border-color:#1f4e79"></i>正常段 ${num(r.base[0])}～${num(r.base[1])} 秒</span>`:''}</div>
+ ${ed&&(oc.length||r.manual)?`<div class="row">${oc.length?'<span class="hint">其他可疑時段</span>':''}${oc.map(q=>`<button class="btn o s" data-a="cand" data-v="${q[0]},${q[1]}">${num(q[0])}～${num(q[1])} 秒</button>`).join('')}${r.manual?'<button class="btn o s" data-a="auto">恢復自動</button>':''}</div>`:''}</section>
+ <div class="kpi"><div><span>推估馬達轉速</span><b>${r.shaft?r.shaft.rpm+' rpm':'聽不出來'}</b><small>${r.shaft?esc(r.shaft.name)+'，依'+esc(r.shaft.from):'請補電源頻率'}</small></div><div><span>敲擊規律</span><b class="${r.type==='none'?'':'hot'}">${r.per===1?'每轉 1 次':r.per?'每轉 '+r.per+' 次':r.type==='peri'?'每秒 '+num(r.topf)+' 次':r.type==='loose'?'不規則':'沒有'}</b><small>${r.gap?'間隔 '+r.gap+' 毫秒':r.type==='loose'?'間隔不固定':'—'}</small></div><div><span>異音段高頻平均音量</span><b>${r.up===null?'—':(r.up>0?'+':'')+r.up+' dB'}</b><small>跟同一支影片的正常段比</small></div></div>
+ <section class="card"><h2>異音段放大</h2>${zoomSvg(r)}<details><summary>低頻頻譜（10～400 Hz）</summary>${specSvg(r)}</details></section></div></div>
+ <section class="card"><div class="row"><h2 class="lgh">初步判斷：${esc(T.n)}</h2><span class="hint">${esc(T.s)}</span></div><div class="grid3">${r.checks.map((q,i)=>`<div><b>${i+1}. ${esc(q[0])}</b><span>${esc(q[1])}</span>${q[2]==='—'?'':`<small>把握：${esc(q[2])}</small>`}</div>`).join('')}</div>${r.notes.length?`<ul class="notes">${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}<div class="warn">手機錄音只能初步篩選。沒有找到異音，不代表機器正常；實際原因以拆檢為準。拆檢前請先斷電上鎖。</div></section>`}
+function vAsk(){const c=cur();if(!c)return'';const on=askOn(c),ed=canEdit()&&!shut(c),i=c.insp||{},ie=canInsp()&&!shut(c),dis=ie?'':' disabled';
+ return`${head(c)}</div><div class="half"><section class="card"><h2>選擇要問的問題</h2><p class="hint">系統依缺少的資料和異音類型先勾好，可以增減</p>${qShow(c).map(q=>`<label class="ck"><input type="checkbox" data-q="${q.id}"${on.includes(q.id)?' checked':''}${ed?'':' disabled'}><span><b>${esc(q.z(c))}</b><small>${esc(q.why)}</small></span></label>`).join('')}<label class="ck"><input type="checkbox" data-re${!c.ask||c.ask.re!==false?' checked':''}${ed?'':' disabled'}><span><b>請客戶重錄</b><small>影片太短、有人說話或聲音不清楚時</small></span></label></section>
+ <section class="card"><div class="row"><h2>詢問文字</h2><span class="sp"></span><span class="seg" role="group"><button data-a="lang" data-v="zh" aria-pressed="${S.lang==='zh'}">中文</button><button data-a="lang" data-v="en" aria-pressed="${S.lang==='en'}">English</button></span></div><div class="msg" id="msg">${esc(askText(c,S.lang))}</div><div class="row"><button class="btn" data-a="copy">複製文字</button><span class="hint">貼到 LINE 或 Email，系統不會自動寄出</span></div>${c.ask&&c.ask.at?`<p class="hint">上次複製：${esc(new Date(c.ask.at).toLocaleString('zh-TW',{hour12:false}))}</p>`:''}
+ ${isTrial()?'':`<label class="f">客戶回覆<textarea id="reply" rows="4"${ed?'':' disabled'}>${esc(c.reply)}</textarea></label>${ed?'<div class="row end"><button class="btn o" data-a="savereply">儲存回覆</button></div>':''}`}</section></div>
+ ${isTrial()?'<section class="card"><p>試分析不能填拆檢結果。要歸檔，請在電腦選 <b>86_異音分析</b> 資料夾並登入。</p></section>':`<section class="card"><div class="row"><h2>拆檢結果</h2><span class="hint">填實際原因後才能結案，用來累積判斷規則</span></div><div class="grid"><label class="f">目前狀態<select id="i_status"${dis}>${opt(Object.entries(STAT).filter(q=>q[0]!=='closed'||shut(c)).map(q=>[q[0],q[1][0]]),c.status)}</select></label><label class="f">調查單位<select id="i_org"${dis}><option value="">未指定</option>${opt(ORG,i.org)}</select></label><label class="f">實際原因<select id="i_cause"${dis}><option value="">尚未確認</option>${opt(CAUSE,i.cause)}</select></label><label class="f">初步判斷對不對<select id="i_hit"${dis}>${opt(HIT,i.hit||HIT[0])}</select></label></div>
+ <label class="f">說明<textarea id="i_note" rows="3" placeholder="例：風扇止付螺絲鬆脫，軸上有磨痕，已更換並重新鎖固"${dis}>${esc(i.note)}</textarea></label><div id="ph_">${(i.photos||[]).map(p=>`<button class="thumb" data-a="photo" data-v="${esc(p)}"><img data-f="${esc(p)}" alt="拆檢照片"></button>`).join('')}</div>${i.after?`<p>修復後錄音：<button class="lnk" data-a="after">${esc(i.after)}</button></p>`:''}
+ <div class="row">${ie?'<button class="btn o" data-a="addph">加入拆檢照片</button><button class="btn o" data-a="addaf">加入修復後錄音</button>':''}<span class="sp"></span>${ie?'<button class="btn o" data-a="saveinsp">儲存</button>':''}${canEdit()?(shut(c)?'<button class="btn o" data-a="reopen">取消結案</button>':'<button class="btn" data-a="close">儲存並結案</button>'):''}</div>${shut(c)?`<p class="hint">已由 ${esc(c.closedBy)} 於 ${esc((c.closedAt||'').slice(0,10))} 結案，內容不能修改。</p>`:''}</section>${lv()===3&&!shut(c)?'<div class="row end"><button class="lnk red" data-a="del">刪除這個案件</button></div>':''}`}`}
+function bars(){let h='';if(S.err)h+=`<div class="bar err">${esc(S.err)}</div>`;if(S.bad.length)h+=`<div class="bar err"><b>${S.bad.length} 個檔案讀不到，已略過、不會覆蓋：</b>${S.bad.slice(0,6).map(b=>esc(b[0]+'（'+b[1]+'）')).join('、')}${S.bad.length>6?'…':''}。還原方法：到 SharePoint 對該檔按右鍵 → 版本歷程記錄。</div>`;return h}
+function render(){const c=cur(),ok=S.root&&S.perm==='ok';$('#ver').textContent=APPVER;$('#bars').innerHTML=bars();
+ $('#hdr').innerHTML=(S.root?`<span class="pill">${esc(S.root.name)}</span>`:'')+(ok?'<button class="pill" data-a="reload">重新讀取</button>':'')+(S.root?'<button class="pill" data-a="pick">換資料夾</button>':'')+(ok?(S.who?`<button class="pill" data-a="logout">${esc(S.who.name)}　登出</button>`:'<button class="pill" data-a="login">登入</button>'):'');
+ $('#nav').innerHTML=[['list','案件清單'],...(c?[['res','分析結果'],['ask','二次詢問與結案']]:[])].map(q=>`<button data-a="nav" data-v="${q[0]}"${S.view===q[0]?' aria-current="page"':''}>${q[1]}</button>`).join('');
+ let h='';if(S.busy)h=`<section class="card mid"><div class="spin"></div><b>${esc(S.busy)}</b><p class="hint">在這台裝置上計算，不會上傳到其他網站</p></section>`;
+ else if(S.loading)h='<section class="card mid"><div class="spin"></div><b>讀取資料夾…</b></section>';
+ else if(S.view!=='list'&&c)h=S.view==='res'?vRes():vAsk();
+ else if(!S.root)h=`<section class="card intro"><h1>異音分析</h1><p>匯入客戶的影片，找出異音時段、推估轉速、判斷異音類型，並產生要問客戶的問題。</p><div class="row"><button class="btn big" data-a="pick">選擇 86_異音分析 資料夾</button>${S.trialMode?'':'<button class="btn o big" data-a="trialon">先試分析（不存檔）</button>'}</div><p class="hint">資料夾在 SharePoint 的 Service System 底下。手機只能試分析。</p></section>${S.trialMode?formHtml(true):''}`;
+ else if(S.perm!=='ok')h=`<section class="card intro"><h1>需要重新授權</h1><p>瀏覽器重開後，要再同意一次才能讀取「${esc(S.root.name)}」。</p><div class="row"><button class="btn big" data-a="grant">同意讀取</button><button class="btn o big" data-a="pick">改選資料夾</button></div></section>`;
+ else h=(S.who?'':'<section class="card row"><span>目前只能看。匯入影片或填拆檢結果，請先登入。</span><span class="sp"></span><button class="btn" data-a="login">登入</button></section>')+vList();
+ $('#app').innerHTML=h;if(S.busy||S.loading)return;if(S.view==='res'&&c){loadVideo(c);bindTl(c)}if(S.view==='ask'&&c){keepDraft(c);hydrate(c)}bindDrop()}
+/* 還沒按儲存的內容，畫面重畫後放回去 */
+const DR={id:'',v:{}};
+const clearDraft=re=>{for(const k of Object.keys(DR.v))if(re.test(k))delete DR.v[k]};
+function keepDraft(c){if(DR.id!==c.id){DR.id=c.id;DR.v={}}for(const[k,v]of Object.entries(DR.v)){const e=document.getElementById(k);if(e&&!e.disabled)e.value=v}}
+document.addEventListener('input',e=>{if(S.view==='ask'&&/^(reply|i_\w+)$/.test(e.target.id))DR.v[e.target.id]=e.target.value});
+window.addEventListener('beforeunload',e=>{if(Object.keys(DR.v).length)e.preventDefault()});
+async function hydrate(c){for(const i of document.querySelectorAll('img[data-f]'))try{i.src=URL.createObjectURL(await getFile(c.id,i.dataset.f))}catch(e){i.alt='找不到照片'}}
+function bindDrop(){const d=$('#drop');if(!d)return;d.ondragover=e=>{e.preventDefault();d.classList.add('on')};d.ondragleave=()=>d.classList.remove('on');d.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){readForm();F.file=f;render()}};
+ const h=$('#f_hzMode');if(h)h.onchange=()=>{$('#vfw').hidden=h.value!=='vf'}}
+function bindTl(c){const s=$('#tl');if(!s)return;const r=c.r,ed=canEdit()&&!shut(c),T=e=>{const b=s.getBoundingClientRect();return Math.max(0,Math.min(r.dur,(e.clientX-b.left)/b.width*r.dur))};let a=null;
+ s.style.touchAction='pan-y';s.onpointerdown=e=>{a=T(e);s.setPointerCapture(e.pointerId)};
+ s.onpointermove=e=>{if(a===null||!ed)return;const b=T(e),m=document.getElementById(S.sel==='seg'?'rs':'rb');if(m&&Math.abs(b-a)>.2){m.setAttribute('x',Math.min(a,b)/r.dur*800);m.setAttribute('width',Math.abs(b-a)/r.dur*800)}};
+ s.onpointerup=e=>{if(a===null)return;const b=T(e),q=[Math.min(a,b),Math.max(a,b)];a=null;const v=$('#v');if(q[1]-q[0]<.4||!ed){if(v)v.currentTime=b;if(q[1]-q[0]>.05)render();return}
+  if(q[1]-q[0]<1){toast('至少要選 1 秒');render();return}const f=q.map(z=>+z.toFixed(2));S.sel==='seg'?redo(f,r.base):redo(r.seg,f)};s.onpointercancel=()=>{a=null}}
+let stopAt=0;setInterval(()=>{const v=$('#v'),p=$('#ph'),c=cur();if(!v||!p||!c||!c.r)return;const x=(v.currentTime/c.r.dur*800).toFixed(1);if(p.getAttribute('x1')!==x){p.setAttribute('x1',x);p.setAttribute('x2',x)}if(stopAt&&v.currentTime>=stopAt){v.pause();stopAt=0}},60);
+
+function report(c){const r=c.r,T=TYPES[r.type],i=c.insp||{},tr=(a,b)=>`<tr><th>${a}</th><td>${esc(b||'—')}</td></tr>`;$('#pv').innerHTML=`<div class="rp"><h1>異音初步分析報告（內部使用）</h1><p>${esc(c.id)}　列印日期 ${today()}</p><table>${tr('型號',[c.family,c.model].filter(Boolean).join(' '))}${tr('序號',c.sn)}${tr('客戶',c.cust)}${tr('訊息單／工單',c.ref)}${tr('泵浦有沒有在轉',lab(PUMP,c.pump))}${tr('推估馬達轉速',r.shaft?r.shaft.rpm+' rpm（'+r.shaft.name+'）':'聽不出來')}${tr('異音段',num(r.seg[0])+'～'+num(r.seg[1])+' 秒')}</table><h2>聲音時間軸</h2>${tlSvg(r)}<h2>異音段放大</h2>${zoomSvg(r)}<h2>初步判斷：${esc(T.n)}</h2><p>${esc(T.s)}</p><ol>${r.checks.map(q=>`<li><b>${esc(q[0])}</b>：${esc(q[1])}${q[2]==='—'?'':'（把握：'+esc(q[2])+'）'}</li>`).join('')}</ol>${r.notes.map(n=>`<p>※ ${esc(n)}</p>`).join('')}<h2>拆檢結果</h2><table>${tr('實際原因',i.cause||'尚未確認')}${tr('調查單位',i.org)}${tr('說明',i.note)}</table><p>手機錄音只能初步篩選，沒有找到異音不代表機器正常；實際原因以拆檢為準。</p></div>`;window.print()}
+
+/* ---------- 操作 ---------- */
+function inspNow(c){return{...(c.insp||{}),org:$('#i_org').value,cause:$('#i_cause').value,hit:$('#i_hit').value,note:$('#i_note').value.trim()}}
+async function keepInsp(extra){const c=cur();let st=$('#i_status').value;const insp={...inspNow(c),...(extra||{})};if(insp.cause&&st==='new')st='found';const o={...DR.v};clearDraft(/^i_/);const ok=await update({insp,status:st},1);if(!ok)DR.v=o;return ok}
+const ACT={
+ pick,login,reload:()=>loadAll(),grant:()=>useRoot(S.root,true),
+ logout(){S.who=null;sessionStorage.removeItem('noise_who');render()},
+ trialon(){S.trialMode=true;render()},
+ nav(v){S.view=v;render();scrollTo(0,0)},
+ open(v){S.id=v;S.view='res';S.sel='seg';render();scrollTo(0,0)},
+ async file(){readForm();const[f]=await pickFiles('video/*,audio/*');if(f){F.file=f;render()}},
+ start:()=>start(false),trial:()=>start(true),
+ fr(v){const e=$('#v');if(!e)return;e.pause();stopAt=0;e.currentTime=Math.max(0,e.currentTime+(+v)/30)},
+ playseg(v){const e=$('#v'),q=cur().r[v];if(!e||!q)return;e.currentTime=q[0];stopAt=q[1];e.play().catch(()=>toast('這個影片無法播放'))},
+ sel(v){S.sel=v;render()},cand(v){const q=v.split(',').map(Number);redo(q,null)},auto:()=>redo(null,null),
+ goask(){S.view='ask';render();scrollTo(0,0)},print:()=>report(cur()),
+ lang(v){S.lang=v;render()},
+ async copy(){const c=cur(),t=askText(c,S.lang);try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}toast('已複製，請貼到 LINE 或 Email');
+  if(canEdit()&&!shut(c)&&await update({ask:{ids:askOn(c),re:!c.ask||c.ask.re!==false,at:nowIso()},status:c.status==='new'?'ask':c.status}))toast('已複製，狀態已更新')},
+ async savereply(){const t=$('#reply').value.trim(),o=DR.v.reply;delete DR.v.reply;if(await update({reply:t}))toast('已儲存');else if(o!==undefined)DR.v.reply=o},
+ async edit(){const c=cur();const r=await dialog(`<h3>修改基本資料</h3><div class="grid"><label class="f">機種<select id="e_family">${opt(FAMS,c.family)}</select></label><label class="f">型號<input id="e_model" value="${esc(c.model)}"></label><label class="f">序號<input id="e_sn" value="${esc(c.sn)}"></label><label class="f">泵浦有沒有在轉<select id="e_pump">${opt(PUMP,c.pump)}</select></label><label class="f">電源<select id="e_hzMode">${opt(HZ,c.hzMode)}</select></label><label class="f">變頻器 Hz（變頻才填）<input id="e_vf" type="number" min="5" max="120" step="0.1" value="${c.vf||''}"></label><label class="f">客戶<input id="e_cust" value="${esc(c.cust)}"></label><label class="f">訊息單或工單號<input id="e_ref" value="${esc(c.ref)}"></label></div><label class="f">客戶描述<input id="e_note" value="${esc(c.note)}"></label><p class="hint">改機種、電源、有沒有在轉，會重新分析。</p>`,m=>{const o={};for(const k of['family','model','sn','pump','hzMode','vf','cust','ref','note'])o[k]=m.querySelector('#e_'+k).value.trim();o.vf=o.hzMode==='vf'?+o.vf:0;if(o.hzMode==='vf'&&!(o.vf>=5&&o.vf<=120)){alert('請輸入變頻器頻率（5～120 Hz）。');return false}return o},'儲存');if(!r)return;
+  if(['family','pump','hzMode','vf'].some(k=>r[k]!==c[k])){if(['family','pump'].some(k=>r[k]!==c[k])&&c.ask)r.ask={...c.ask,ids:null};await redo(c.r.manual?c.r.seg:null,c.r.manual?c.r.base:null,r)}else if(await update(r))toast('已儲存')},
+ async saveinsp(){if(await keepInsp())toast('已儲存')},
+ async addph(){await guard(async()=>{await ensureW();const L=await pickFiles('image/*',true);if(!L.length)return;const a=[];for(const f of L)a.push(await saveFile(cur().id,await shrink(f),'拆檢_'+f.name.replace(/\.[^.]*$/,'')+'.jpg'));await keepInsp({photos:[...((cur().insp||{}).photos||[]),...a]})})},
+ async addaf(){await guard(async()=>{await ensureW();const[f]=await pickFiles('video/*,audio/*');if(!f)return;const n=await saveFile(cur().id,f,'修復後_'+f.name);await keepInsp({after:n})})},
+ async photo(v){const u=URL.createObjectURL(await getFile(cur().id,v));await dialog(`<img class="full" src="${u}" alt="拆檢照片">`,()=>true,'關閉');URL.revokeObjectURL(u)},
+ async after(){await guard(()=>playFile(cur().id,cur().insp.after))},
+ async close(){const c=cur(),i=inspNow(c);if(!i.cause)return alert('請先選「實際原因」。查不到異常就選「查無異常」。');if(i.hit==='待比對')return alert('請選「初步判斷對不對」。');const o={...DR.v},t=$('#reply').value.trim();DR.v={};if(await update({insp:i,reply:t,status:'closed',closedAt:nowIso(),closedBy:S.who.name}))toast('已結案');else DR.v=o},
+ async reopen(){if(await update({status:'found',closedAt:'',closedBy:''}))toast('已取消結案')},
+ async del(){const c=cur();if(!await dialog(`<h3>刪除 ${esc(c.id)}？</h3><p>案件會從清單消失，檔案保留在資料夾，需要時可以還原。</p>`,()=>true,'刪除'))return;if(await guard(()=>save({...c,deleted:true},3))){S.id='';S.view='list';render();toast('已刪除')}},
+ csv(){const L=Object.values(S.cases).filter(c=>!c.deleted).sort((a,b)=>a.id<b.id?-1:1),H=['案號','日期','機種','型號','序號','客戶','訊息單／工單','馬達轉速','初步判斷','狀態','實際原因','調查單位','判斷對不對','說明'];
+  download('異音案件_'+today()+'.csv',new Blob(['\uFEFF'+[H,...L.map(c=>[c.id,c.date,c.family,c.model,c.sn,c.cust,c.ref,c.r&&c.r.shaft?c.r.shaft.rpm:'',c.r&&TYPES[c.r.type]?TYPES[c.r.type].n:'',(STAT[c.status]||[''])[0],(c.insp||{}).cause||'',(c.insp||{}).org||'',(c.insp||{}).hit||'',(c.insp||{}).note||''])].map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv'}))},
+ async normadd(){await guard(async()=>{await ensureW();const[f]=await pickFiles('video/*,audio/*');if(!f)return;const r=await dialog(`<h3>加入正常機錄音</h3><p>${esc(f.name)}</p><div class="grid"><label class="f">機種<select id="n_family">${opt(FAMS,'R5')}</select></label><label class="f">型號（必填）<input id="n_model"></label><label class="f">運轉 Hz<input id="n_hz" type="number" min="5" max="120" value="60"></label><label class="f">錄音位置<select id="n_pos">${opt(['馬達側','泵浦側','聯軸器側'],'馬達側')}</select></label></div>`,m=>{const g=k=>m.querySelector('#n_'+k).value.trim();if(!g('model')){alert('請填型號。');return false}return{family:g('family'),model:g('model'),hz:+g('hz')||'',pos:g('pos')}},'儲存');if(!r)return;
+   await busy('檢查錄音…',async()=>{const x=await decode(f);if(x.length<10*FS&&!confirm('錄音只有 '+num(x.length/FS)+' 秒，建議 15 秒。還是要存嗎？'))return;const id=await newId('NN','normals'),n=await saveFile(id,f);await save({app:'noise-normal',v:1,id,...r,file:n,date:today(),dur:+num(x.length/FS),createdBy:S.who.name},2);toast('已加入 '+id)})})},
+ async normplay(v){await guard(()=>playFile(v,S.norm[v].file))}};
+async function playFile(id,n){const u=URL.createObjectURL(await getFile(id,n));await dialog(`<h3>${esc(n)}</h3><video class="full" src="${u}" controls autoplay playsinline></video>`,()=>true,'關閉');URL.revokeObjectURL(u)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||S.busy)return;const f=ACT[b.dataset.a];if(f)f(b.dataset.v)});
+document.addEventListener('change',e=>{const c=cur();if(!c||S.view!=='ask')return;const t=e.target;if(t.dataset.q!==undefined||t.dataset.re!==undefined){const ids=[...document.querySelectorAll('[data-q]')].filter(q=>q.checked).map(q=>q.dataset.q),re=$('[data-re]').checked;c.ask={...(c.ask||{}),ids,re};$('#msg').textContent=askText(c,S.lang)}});
+const doQ=e=>{if(e.target.id!=='q'||e.isComposing)return;S.q=e.target.value;$('#tb').innerHTML=tbl(Object.values(S.cases).filter(c=>!c.deleted).sort((a,b)=>b.id<a.id?-1:1))};
+document.addEventListener('input',doQ);document.addEventListener('compositionend',doQ);
+(async()=>{render();try{const h=await IDB.get('root');if(h)await useRoot(h,false)}catch(e){}})();
+</script></body></html>
