@@ -37,7 +37,7 @@ svg{width:100%;height:auto;display:block}#tl{cursor:crosshair;user-select:none}.
 .mask{position:fixed;inset:0;background:#0f172a99;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}.dlg{background:#fff;border-radius:10px;padding:20px;width:620px;max-width:100%;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1d2733;color:#fff;padding:10px 20px;border-radius:20px;z-index:90;max-width:90vw}
 .spin{width:36px;height:36px;border:4px solid #cfe0e6;border-top-color:#0e7490;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
-#pv{display:none}@media(max-width:700px){svg text{font-size:22px}main{padding:12px}h1{font-size:20px}.intro{padding:20px}input[type=search]{width:100%}}
+#pk{position:fixed;left:-9999px;top:0;width:1px;height:1px;min-height:0;opacity:0}#pv{display:none}@media(max-width:700px){svg text{font-size:22px}main{padding:12px}h1{font-size:20px}.intro{padding:20px}input[type=search]{width:100%}}
 @media print{@page{size:A4;margin:14mm}body{background:#fff}body>*:not(#pv){display:none!important}#pv{display:block}.rp{font-size:11pt}.rp h1{font-size:17pt}.rp h2{font-size:13pt;margin:12px 0 4px}.rp th{width:32%;background:#f3f5f8}.rp th,.rp td{border:1px solid #9aa7b4;padding:4px 8px}.rp tbody tr:last-child td{border-bottom:1px solid #9aa7b4}.rp svg,.rp table{break-inside:avoid}#ph{display:none}}
 </style></head><body>
 <header><b>異音分析系統</b><small id="ver"></small><span class="sp"></span><span id="hdr" class="row"></span></header>
@@ -156,7 +156,7 @@ function charts(P,R){const n=Math.min(600,P.tl.length),k=P.tl.length/n,tl=[];for
  const sp=(a,b)=>{const L=lowSpec(P.x,a,b),o=[];for(let f=10;f<400;f+=1){const i=Math.floor(f/L.df),j=Math.ceil((f+1)/L.df);let m=-200;for(let q=i;q<=j;q++)m=Math.max(m,L.L[q]);o.push(+m.toFixed(1))}return o};
  return{tl,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
 /* ---------- 共用工具（同消防、線上 SOP） ---------- */
-const APPVER='v0.1.2';
+const APPVER='v0.1.3';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -185,7 +185,10 @@ function dialog(html,onOk,ok){return new Promise(res=>{const m=document.createEl
  const go=async()=>{if(busy)return;busy=true;try{const v=await onOk(m);if(v!==false&&v!==undefined){m.remove();res(v)}}finally{busy=false}};
  m.addEventListener('keydown',e=>{if(e.key==='Escape'){m.remove();res(null)}if(e.key==='Enter'&&!e.isComposing&&e.target.tagName==='INPUT'){e.preventDefault();go()}});
  m.addEventListener('click',e=>{const x=e.target.dataset.x;if(x==='c'){m.remove();res(null)}if(x==='ok')go()})})}
-const pickFiles=(accept,multi)=>new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=accept||'';i.multiple=!!multi;i.onchange=()=>res([...i.files]);i.oncancel=()=>res([]);i.click()});
+/* v0.1.3 選檔元件要留在網頁裡：iPhone Safari 會把沒放進網頁的元件清掉，選完檔案就沒有反應（WebKit bug 201289） */
+let PK=null;
+const pickFiles=(accept,multi)=>new Promise(res=>{if(PK)PK.remove();const i=PK=document.createElement('input');i.type='file';i.id='pk';i.tabIndex=-1;i.setAttribute('aria-hidden','true');i.accept=accept||'';i.multiple=!!multi;let ok=false;
+ i.addEventListener('change',()=>{ok=true;res([...i.files])});i.addEventListener('cancel',()=>setTimeout(()=>{if(!ok&&!i.files.length)res([])},1500));document.body.appendChild(i);i.click()});
 const csvCell=v=>{let s=String(v??'');if(typeof v!=='number'&&/^[=+\-@\t\r\n]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 
@@ -284,8 +287,28 @@ async function shrink(f){const b=await createImageBitmap(f,{imageOrientation:'fr
 
 /* ---------- 取出聲音 ---------- */
 const MAXMB=300,MAXSEC=300;
-async function decode(file){if(file.size>MAXMB*1048576)throw new Error('檔案超過 '+MAXMB+' MB，請先剪短');const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;let b;
- try{b=await new O(1,1,FS).decodeAudioData(await file.arrayBuffer())}catch(e){throw new Error('讀不到這個檔案的聲音。可能沒有聲音，或格式不支援；請改用 MP4、M4A 或 WAV')}
+/* v0.1.3 從 MP4／MOV 拆出 AAC 聲音，包成 ADTS。iPhone Safari 的 decodeAudioData 讀不了 iPhone 拍的 MOV（WebKit bug 228971） */
+async function demuxAAC(file){const rd=async(a,b)=>new DataView(await file.slice(a,b).arrayBuffer()),tp=(d,o)=>String.fromCharCode(d.getUint8(o),d.getUint8(o+1),d.getUint8(o+2),d.getUint8(o+3));let p=0,mv=null;
+ while(p+8<=file.size){const h=await rd(p,Math.min(file.size,p+16));let z=h.getUint32(0);const t=tp(h,4);if(z===1&&h.byteLength>=16)z=h.getUint32(8)*4294967296+h.getUint32(12);if(z===0)z=file.size-p;if(z<8)break;if(t==='moov'){if(z>8e7)throw new Error('檔案索引太大');mv=await rd(p,p+z);break}p+=z}
+ if(!mv)throw new Error('找不到影片索引');
+ const kids=(a,b)=>{const L=[];while(a+8<=b){let z=mv.getUint32(a),h=8;if(z===1){z=mv.getUint32(a+8)*4294967296+mv.getUint32(a+12);h=16}if(z===0)z=b-a;if(z<h||a+z>b)break;L.push({t:tp(mv,a+4),a:a+h,b:a+z});a+=z}return L};
+ const sub=(q,t)=>q&&kids(q.a,q.b).find(k=>k.t===t);let why='沒有聲音軌';
+ for(const tk of kids(8,mv.byteLength).filter(k=>k.t==='trak')){const md=sub(tk,'mdia'),hd=sub(md,'hdlr');if(!hd||tp(mv,hd.a+8)!=='soun')continue;const st=sub(sub(md,'minf'),'stbl'),sd=sub(st,'stsd');if(!sd)continue;const cd=tp(mv,sd.a+12);if(cd!=='mp4a'){why='聲音格式是 '+cd;continue}
+  let q=-1;for(let i=sd.a+16;i+12<sd.b;i++)if(tp(mv,i)==='esds'){q=i+8;break}if(q<0)continue;
+  let asc=null;const des=(a,b)=>{while(a+2<=b&&!asc){const t=mv.getUint8(a++);let n=0,c;do{c=mv.getUint8(a++);n=n*128+(c&127)}while(c&128&&a<b);const e=Math.min(b,a+n);if(t===3){const fl=mv.getUint8(a+2);des(a+3+(fl&128?2:0)+(fl&64?1+mv.getUint8(a+3):0)+(fl&32?2:0),e)}else if(t===4)des(a+13,e);else if(t===5)asc=[mv.getUint8(a),mv.getUint8(a+1)];a=e}};des(q,sd.b);if(!asc)continue;
+  const fi=(asc[0]&7)<<1|asc[1]>>7,ch=asc[1]>>3&15;if(fi>12||!ch||ch>7){why='聲音設定不支援';continue}
+  const sz=sub(st,'stsz'),sc=sub(st,'stsc'),co=sub(st,'stco'),c6=sub(st,'co64');if(!sz||!sc||!(co||c6))continue;const fx=mv.getUint32(sz.a+4),ns=mv.getUint32(sz.a+8),S1=i=>fx||mv.getUint32(sz.a+12+i*4),cb=co||c6,nc=mv.getUint32(cb.a+4),off=i=>co?mv.getUint32(co.a+8+i*4):mv.getUint32(c6.a+8+i*8)*4294967296+mv.getUint32(c6.a+12+i*8),nr=mv.getUint32(sc.a+4);
+  if(!ns||!nc){why='影片是分段格式';continue}
+  const sr=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350][fi],mx=Math.ceil(MAXSEC*sr/1024),out=[];let si=0,ri=0;
+  for(let c=0;c<nc&&si<ns&&si<mx;c++){while(ri+1<nr&&mv.getUint32(sc.a+8+(ri+1)*12)<=c+1)ri++;const k=Math.min(mv.getUint32(sc.a+12+ri*12),ns-si);let n=0;for(let j=0;j<k;j++)n+=S1(si+j);const d=new Uint8Array(await file.slice(off(c),off(c)+n).arrayBuffer());let o=0;
+   for(let j=0;j<k;j++){const L=S1(si+j);if(o+L>d.length)break;const F=L+7;out.push(new Uint8Array([255,241,64|fi<<2|ch>>2,(ch&3)<<6|F>>11,F>>3&255,(F&7)<<5|31,252]),d.subarray(o,o+L));o+=L}si+=k}
+  if(out.length)return new Blob(out,{type:'audio/aac'}).arrayBuffer()}
+ throw new Error(why)}
+async function toBuffer(file){const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,dec=a=>withTimeout(new O(1,1,FS).decodeAudioData(a),60000,'解碼'),E=[];
+ const A=async()=>dec(await file.arrayBuffer()),B=async()=>dec(await demuxAAC(file));
+ for(const f of file.size>6e7?[B,A]:[A,B])try{const b=await f();if(b&&b.length)return b}catch(e){E.push(e.message||e.name||String(e))}
+ throw new Error('讀不到這個檔案的聲音。請改用 MP4、M4A 或 WAV 再試一次。\n（技術訊息：'+(file.type||'未知格式')+'，'+E.join('；')+'）')}
+async function decode(file){if(file.size>MAXMB*1048576)throw new Error('檔案超過 '+MAXMB+' MB，請先剪短');const b=await toBuffer(file);
  if(b.duration<1.5)throw new Error('聲音太短，至少要 2 秒');const n=Math.min(b.length,MAXSEC*FS),x=new Float32Array(n);
  for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/b.numberOfChannels}
  let mx=0;for(let i=0;i<n;i+=7){const v=Math.abs(x[i]);if(v>mx)mx=v}if(mx<1e-4)throw new Error('這個檔案沒有聲音');return x}
