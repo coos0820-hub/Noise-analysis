@@ -169,6 +169,8 @@ const TYPES={
 const BYFAM={R5:{rev1:[['葉片','卡住、缺角、裂痕，以及轉子槽狀況','中低'],['聯軸器','磨損、間隙、鍵和輪轂','中低'],['軸承','用手轉檢查間隙和異音','低']],vane:[['葉片與汽缸','葉片磨損、汽缸壁震紋','中低'],['油','油位、油色、是否混入液體','中低'],['軸承','用手轉檢查間隙和異音','低']]},
  COBRA:{rev1:[['聯軸器','磨損、間隙、鍵和輪轂','中低'],['螺桿轉子','積垢、碰觸痕跡','中低'],['同步齒輪、軸承','齒面、間隙、齒輪油','低']],vane:[['同步齒輪','齒面磨損、齒輪油狀況','中低'],['螺桿轉子','積垢、碰觸痕跡','中低'],['軸承','用手轉檢查間隙和異音','低']]},
  MINK:{rev1:[['爪式轉子','碰觸痕跡、異物','中低'],['聯軸器','磨損、間隙、鍵和輪轂','中低'],['同步齒輪、軸承','齒面、間隙、齒輪油','低']],vane:[['爪式轉子','間隙、碰觸痕跡、積垢','中低'],['同步齒輪','齒面磨損、齒輪油狀況','中低'],['軸承','用手轉檢查間隙和異音','低']]}};
+/* 敲擊、喀拉類的聲音；R5 冷機啟動後幾分鐘內可能是正常聲音（RA 0200～0360 A 說明書） */
+const KNOCK=['rev1','half','vane','peri','slow','loose'];
 const num1=v=>(+v).toFixed(1).replace(/\.0$/,'');
 /* 主要分析：m＝{family,pump,hzMode,vf,poles}，seg、base 沒給就自動找 */
 function analyse(P,m,seg,base){const spin=m.pump==='yes'||m.pump==='unknown';
@@ -222,7 +224,9 @@ function analyse(P,m,seg,base){const spin=m.pump==='yes'||m.pump==='unknown';
   if(ri&&type!=='rise'&&(type==='none'||ri.t<seg2[0]-1.5||ri.t>seg2[1]))notes.push('第 '+Math.round(ri.t)+' 秒左右整體聲音變大，可能是手機靠近機器');
   if(hu&&type!=='hum')notes.push(fz(hu.f)+' 電磁聲比其他低頻聲大很多')}
  if(!base&&(type==='gear'||type==='hum'||type==='tone'&&ex.cont))bs2=null;/* 全程都有的聲音，沒有正常段可比 */
- const c=slow&&slow.pp&&type==='slow'?[['馬達（轉子條、氣隙、電源）','正常停機斷電的瞬間，聲音若立刻消失就偏向電氣側；量三相電流有沒有同樣週期的擺動','中低'],...TYPES.slow.c.slice(0,2)]:TYPES[type].c||(BYFAM[m.family]||BYFAM.R5)[type]||[];
+ const c=slow&&slow.pp&&type==='slow'?[['馬達（轉子條、氣隙、電源）','正常停機斷電的瞬間，聲音若立刻消失就偏向電氣側；量三相電流有沒有同樣週期的擺動','中低'],...TYPES.slow.c.slice(0,2)]:[...(TYPES[type].c||(BYFAM[m.family]||BYFAM.R5)[type]||[])];
+ if(m.family==='R5'){if(KNOCK.includes(type))notes.unshift('先確認是不是冷機：R5 RA 0200～0360 A 原廠說明書寫明，冷機啟動後幾分鐘內有喀噠聲屬正常；熱機後還有，就要繼續查');
+  /* R5 是馬達直接帶動，沒有齒輪 */for(let i=0;i<c.length;i++)if(c[i][0]==='聯軸器、齒輪的間隙')c[i]=['聯軸器的間隙','彈性體或齒套、鍵、輪轂','中低']}
  const r2=q=>q&&q.map(v=>+v.toFixed(2));return{type,per,seg:r2(seg2),base:r2(bs2),slow:type==='slow'?slow:null,ex,run:r2(P.run),dur:P.dur,shaft:sh.ok&&m.pump!=='stop'?{f:+sh.f.toFixed(2),rpm:Math.round(sh.f*60/10)*10,name:sh.name,hz:sh.hz,from}:null,
   mains:mains.p>14?mains.f:0,gap:sh.ok&&per?+(1000/sh.f/per).toFixed(1):type==='peri'?+(1000/g.top.f).toFixed(1):0,topf:type==='peri'?+g.top.f.toFixed(1):0,
   up:g&&b0?+(g.level-b0.level).toFixed(0):null,upk:H[0]&&B[0]?+(H[0].pk-B[0].pk).toFixed(0):null,cv:g?+g.cv.toFixed(2):0,st:g&&g.st?+g.st.toFixed(2):0,depth:g?g.d.map(v=>+v.toFixed(2)):[],band:type==='slow'?'lo':ex&&ex.b?ex.b:g?g.k:'hi',checks:c.map(q=>[...q]),notes,cands:cs.map(q=>[+q.a.toFixed(2),+q.b.toFixed(2)])}}
@@ -235,7 +239,7 @@ function charts(P,R){const n=Math.min(600,P.tl.length),k=P.tl.length/n,tl=[];for
  const hs=['tone','gear'].includes(R.type)?(()=>{const N=8192,A=new Float64Array(N/2);let c2=0;for(let i=Math.floor(R.seg[0]*FS);i+N<=Math.min(P.x.length,R.seg[1]*FS);i+=N/2){const q=spec(P.x.subarray(i,i+N),FS,1).a;for(let k=0;k<A.length;k++)A[k]+=q[k]**2;c2++}const o=[];for(let i=0;i<240;i++){const f0=300*Math.pow(10000/300,i/240),f1=300*Math.pow(10000/300,(i+1)/240);let m=0;for(let k=Math.round(f0*N/FS);k<=Math.max(Math.round(f0*N/FS),Math.floor(f1*N/FS));k++)m=Math.max(m,A[k]);o.push(+(10*Math.log10(m/Math.max(1,c2)+1e-16)).toFixed(1))}return o})():undefined;
  return{tl,hs,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
 /* ---------- 共用工具（同消防、線上 SOP） ---------- */
-const APPVER='v0.1.6';
+const APPVER='v0.1.7';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -286,6 +290,7 @@ const hitType=c=>c.r&&['rev1','vane','peri','loose','slow','half','gear','rare',
 const segT=c=>c.r?Math.round(c.r.seg[0]):0;
 const QS=[
  {id:'spin',on:c=>c.pump==='unknown',why:'泵浦有沒有轉，判斷方向完全不同',z:()=>'馬達運轉時，泵浦有沒有跟著轉？',e:()=>'When the motor runs, does the pump rotate as well?'},
+ {id:'cold',on:c=>c.family==='R5'&&!!c.r&&KNOCK.includes(c.r.type),fam:'R5',why:'R5 冷機啟動後幾分鐘內的喀噠聲可能是正常的',z:()=>'錄影時機器已經運轉多久？是不是剛冷機啟動？運轉 15 分鐘以上後，聲音還在嗎？',e:()=>'How long had the pump been running when the video was taken? Was it a cold start? Is the noise still there after 15 minutes or more of running?'},
  {id:'when',on:c=>hitType(c)&&(['rev1','vane','peri','loose','half','rise'].includes(c.r.type)||c.r.type==='tone'&&!c.r.ex.cont)&&c.r.seg[0]>c.r.run[0]+3,why:'異音在運轉中才出現，要確認當下的操作',z:c=>`影片 ${segT(c)} 秒左右，現場有沒有開閥、切換負載或吸入液體？`,e:c=>`At about ${segT(c)} seconds in the video, was a valve opened, the load changed, or liquid drawn in?`},
  {id:'hz',on:c=>c.hzMode==='auto'&&(!c.r||!c.r.shaft||c.family!=='R5'),why:'COBRA、MINK 或聽不出轉速時必問',z:()=>'電源是 50 或 60 Hz？若有變頻器，當下是多少 Hz？',e:()=>'Is the supply 50 or 60 Hz? If a frequency inverter is used, what was the frequency at that time?'},
  {id:'sn',on:c=>!c.sn||!c.model,why:'查配置和保養週期',z:()=>'泵浦型號、序號和運轉時數？',e:()=>'Pump model, serial number and running hours?'},
