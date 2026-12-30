@@ -16,15 +16,16 @@ input,select{border:1px solid #8b99a8;border-radius:6px;padding:8px 10px;backgro
 .btn{background:#164e63;color:#fff;border:1px solid #164e63;border-radius:8px;min-height:52px;padding:10px 18px;font-weight:700;width:100%}.btn.o{background:#fff;color:#164e63;border-color:#8fb3c0;font-weight:500;min-height:46px}.btn.red{background:#b42318;border-color:#b42318;font-size:18px}.btn:disabled{opacity:.5}
 .warn{background:#fff7e0;border:1px solid #e3c36c;border-radius:6px;padding:10px 14px;font-size:14px}.err{background:#fee2e2;color:#991b1b;border-radius:6px;padding:10px 14px}
 .cam{position:relative;width:100%;aspect-ratio:3/4;background:#26323d;border-radius:8px;overflow:hidden}.cam video,.cam img,.cam svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam img{pointer-events:none}
+.cam video{max-width:none}#stage{max-width:520px;margin:0 auto;padding:0 16px}#stage.off{position:absolute;left:-9999px;top:0;width:360px;visibility:hidden}#top{padding-bottom:14px}#ov{position:absolute;inset:0}
 .tip{position:absolute;left:10px;right:10px;top:10px;background:#101820dd;color:#fff;border-radius:6px;padding:8px 12px;text-align:center;font-size:15px}
 .cnt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:96px;font-weight:700;text-shadow:0 2px 12px #000;font-variant-numeric:tabular-nums}.cnt small{font-size:20px}
 .lvl{height:12px;border-radius:6px;background:#d5dbe3;overflow:hidden}.lvl i{display:block;height:100%;width:2%;background:#0e7490}.lvl i.hot{background:#b91c1c}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid #8fb3c0;border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;min-height:48px;color:#164e63}.seg button[aria-pressed=true]{background:#164e63;color:#fff;font-weight:700}
 .take{background:#fff;border:1px solid #d9dfe7;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center}.take img,.take .no{width:54px;height:72px;object-fit:cover;border-radius:4px;background:#d5dbe3}.take .row{display:flex;gap:8px;margin-top:6px}.take button{border:1px solid #8fb3c0;border-radius:6px;background:#fff;color:#164e63;min-height:44px;padding:4px 14px;flex:1}.ok{color:#14532d}.bad{color:#991b1b;font-weight:700}
 </style></head><body>
-<header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="app"></main>
+<header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="top" hidden></main><div id="stage" class="off"><div class="cam" id="cam"><div id="ov"></div></div></div><main id="app"></main>
 <script>
-const VER='v0.2.1',SEC=15,PRE=3;
+const VER='v0.2.2',SEC=15,PRE=3;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.hash.slice(1)),CUST=Q.get('c')==='1',cl=(v,n)=>String(v||'').replace(/[\u0000-\u001f]/g,'').slice(0,n);
 let EN=Q.get('l')==='en';const T=(z,e)=>EN?e:z;
@@ -36,7 +37,8 @@ const S={step:'info',pos:'m',takes:[],out:{},busy:false,err:'',st:null,ctx:null,
 const POS={m:()=>T('馬達側','Motor side'),p:()=>T('泵浦側','Pump side')};
 /* ---- 外形框：每點 4 位數（x、y 各 00～99，佔畫面的百分比），24～60 點，封閉曲線 ---- */
 const okOut=v=>/^(\d{4}){12,60}$/.test(v||'')?v:'',mk=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
-const BUILT={'r5|ra0063f|p':'075109450940103416312329302637254427522959316633743481338931923493409546965195579363936887728072727465775877527444733772297221721371086707610456'};/* Coos 12/30 手描 */
+const RA63='075109450940103416312329302637254427522959316633743481338931923493409546965195579363936887728072727465775877527444733772297221721371086707610456';/* Coos 12/30 手描；兩側先共用 */
+const built=()=>D.family.toLowerCase()==='r5'&&/^(r[a-d])?0?63[a-z]?$/.test(mk(D.model).replace(/0063/,'63'))?RA63:'';
 const pts=v=>v.match(/\d{4}/g).map(q=>[+q.slice(0,2)*3+1.5,+q.slice(2)*4+2]);
 const curve=P=>{const n=P.length,m=(a,b)=>((a[0]+b[0])/2).toFixed(1)+' '+((a[1]+b[1])/2).toFixed(1);let d='M'+m(P[n-1],P[0]);for(let i=0;i<n;i++)d+='Q'+P[i][0].toFixed(1)+' '+P[i][1].toFixed(1)+' '+m(P[i],P[(i+1)%n]);return d+'Z'};
 const shape=v=>`<svg viewBox="0 0 300 400" aria-hidden="true"><path d="${curve(pts(v))}" fill="none" stroke="#1d2733" stroke-width="8" stroke-opacity=".55" stroke-linejoin="round"></path><path id="ol" d="${curve(pts(v))}" fill="none" stroke="#ff5a1f" stroke-width="4" stroke-linejoin="round"></path></svg>`;
@@ -45,7 +47,7 @@ function enc(L){const q=[...L,L[0]],d=[0];for(let i=1;i<q.length;i++)d.push(d[i-
 /* ---- 小資料庫：這支手機的參考照（只存在手機裡） ---- */
 const idb=()=>new Promise((a,b)=>{const r=indexedDB.open('noise_ref',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const rk=p=>(D.family+'|'+D.model+'|'+p).toLowerCase().replace(/\s+/g,'');
-async function outFor(p){return okOut(Q.get('o'+p))||okOut(await getRef('o'+p))||BUILT[mk(D.family)+'|'+mk(D.model)+'|'+p]||''}
+async function outFor(p){return okOut(Q.get('o'+p))||okOut(await getRef('o'+p))||built()}
 async function getRef(p){try{const d=await idb();return await new Promise(a=>{const r=d.transaction('p').objectStore('p').get(rk(p));r.onsuccess=()=>a(r.result||'');r.onerror=()=>a('')})}catch(e){return''}}
 async function setRef(p,v){try{const d=await idb();await new Promise(a=>{const t=d.transaction('p','readwrite');v?t.objectStore('p').put(v,rk(p)):t.objectStore('p').delete(rk(p));t.oncomplete=a;t.onerror=a})}catch(e){}}
 /* 參考照 → 輪廓線（白線、透明底） */
@@ -67,13 +69,15 @@ function vInfo(){const fam=[...FAMS];if(D.family&&!fam.some(f=>f.toLowerCase()==
  <p class="warn">${T('安全提醒：保持距離，手和衣服不要靠近進氣口、聯軸器和風扇。不要為了錄音拆護罩。','Safety: keep your distance. Keep hands and clothing away from the inlet, coupling and fan. Do not remove any guards.')}</p>
  ${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}<button class="btn" data-a="go">${T('開啟相機，開始對位','Open the camera')}</button><p class="hint">${T('聲音和照片只留在這支手機，不會自動上傳。','Sound and photos stay on this phone. Nothing is uploaded automatically.')}</p>`}
 const list=p=>S.takes.filter(t=>t.pos===p);
-function vCam(){const n=list(S.pos).length,N=need(),g=S.ghost[S.pos],o=S.out[S.pos];return`<div class="seg" role="group">${['m','p'].map(p=>`<button data-a="pos" data-v="${p}" aria-pressed="${S.pos===p}"${S.busy?' disabled':''}>${POS[p]()} ${list(p).length}/${N}</button>`).join('')}</div>
- <div class="cam" id="cam">${S.cam?'':`<div class="cnt"><small>${T('沒有相機畫面，只錄聲音','No camera, sound only')}</small></div>`}${o?shape(o):g?`<img id="gh" src="${g}" alt="">`:frame}<div class="tip" id="tip">${o?T('前後移動，讓機器剛好在橘色框裡','Move closer or back until the machine just fits the orange outline'):g?T('讓機器貼齊白色輪廓線','Match the machine to the white outline'):S.pos==='m'?T('從旁邊拍，讓整顆馬達剛好在黃框裡','From the side, fit the whole motor inside the yellow frame'):T('從旁邊拍，讓泵浦本體剛好在黃框裡','From the side, fit the pump body inside the yellow frame')}</div><div class="cnt" id="cnt" hidden></div></div>
- <div class="lvl" aria-hidden="true"><i id="lv"></i></div>${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}
- <button class="btn red" data-a="rec" id="rb">${n>=N?T('再錄一段','Record one more'):T('已對齊，錄 '+SEC+' 秒','Lined up, record '+SEC+' s')}</button>
+const name=()=>[D.family,D.model].filter(Boolean).join(' ');
+function camParts(){const n=list(S.pos).length,N=need(),g=S.ghost[S.pos],o=S.out[S.pos];
+ $('#top').innerHTML=`<div class="seg" role="group">${['m','p'].map(p=>`<button data-a="pos" data-v="${p}" aria-pressed="${S.pos===p}"${S.busy?' disabled':''}>${POS[p]()} ${list(p).length}/${N}</button>`).join('')}</div>`;
+ $('#ov').innerHTML=`${S.cam?'':`<div class="cnt"><small>${T('沒有相機畫面，只錄聲音','No camera, sound only')}</small></div>`}${o?shape(o):g?`<img id="gh" src="${g}" alt="">`:frame}<div class="tip" id="tip">${o?T('前後移動，讓機器剛好在橘色框裡','Move closer or back until the machine just fits the orange outline'):g?T('讓機器貼齊白色輪廓線','Match the machine to the white outline'):CUST?(S.pos==='m'?T('從旁邊拍，讓整顆馬達剛好在黃框裡','From the side, fit the whole motor inside the yellow frame'):T('從旁邊拍，讓泵浦本體剛好在黃框裡','From the side, fit the pump body inside the yellow frame')):'這個型號還沒有外形框，請先拍照描框'}</div><div class="cnt" id="cnt" hidden></div>`;
+ return`<div class="lvl" aria-hidden="true"><i id="lv"></i></div>${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}${CUST||!S.cam?'':`<p class="hint">${esc(name())}　${o?'使用外形框':'沒有外形框'}</p>`}
+ ${!CUST&&S.cam&&!o?'<button class="btn" data-a="redraw">拍照描框</button>':''}<button class="btn red" data-a="rec" id="rb">${n>=N?T('再錄一段','Record one more'):T('已對齊，錄 '+SEC+' 秒','Lined up, record '+SEC+' s')}</button>
  <p class="hint">${T('手機直拿、不要放大。錄音時不要說話。不要站在風扇出風處。','Hold the phone upright, no zoom. Please do not talk while recording. Stay out of the fan airflow.')}${n&&n<N?T(' 每段之間先放下手機，再重新對位。',' Lower the phone and line it up again between recordings.'):''}</p>
- ${CUST?'':`<button class="btn o" data-a="redraw"${n?'':' disabled'}>${o?'重新描外形框':'用手指描外形框'}${n?'':'（先錄一段）'}</button>`}<button class="btn o" data-a="chk"${S.takes.length?'':' disabled'}>${T('檢查並存檔','Check and save')}（${S.takes.length}）</button>`}
-function vDraw(){return`<h1>描出機器的外形</h1><p>在照片上用手指沿著機器外圍畫一圈，不用很準。之後同型號都用這個框對位。</p><div class="cam" id="dw" style="touch-action:none"><img src="${S.dph}" alt="剛才錄音時的照片"><svg viewBox="0 0 300 400" aria-hidden="true"><path id="dl" d="" fill="none" stroke="#ff5a1f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}<button class="btn" data-a="drawok" id="dk" disabled>用這個框</button><button class="btn o" data-a="drawno">先不描</button><p class="hint">畫錯了直接再畫一次。</p>`}
+ ${!CUST&&S.cam&&o?'<button class="btn o" data-a="redraw">重新拍照描框</button>':''}<button class="btn o" data-a="chk"${S.takes.length?'':' disabled'}>${T('檢查並存檔','Check and save')}（${S.takes.length}）</button>`}
+function vDraw(){return`<h1>描出機器的外形</h1><p>在照片上用手指沿著機器外圍畫一圈，不用很準。之後 ${esc(name())} 都用這個框對位。</p><div class="cam" id="dw" style="touch-action:none"><img src="${S.dph}" alt="剛拍的照片"><svg viewBox="0 0 300 400" aria-hidden="true"><path id="dl" d="" fill="none" stroke="#ff5a1f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}<button class="btn" data-a="drawok" id="dk" disabled>用這個框</button><button class="btn o" data-a="drawno">回去重拍，或先不描</button><p class="hint">畫錯了直接再畫一次。</p>`}
 function bindDraw(){const e=$('#dw');let L=[],on=false;S.dl=null;const at=v=>{const b=e.getBoundingClientRect();return[Math.max(0,Math.min(300,(v.clientX-b.left)/b.width*300)),Math.max(0,Math.min(400,(v.clientY-b.top)/b.height*400))]};
  e.onpointerdown=v=>{v.preventDefault();on=true;L=[at(v)];$('#dk').disabled=true;e.setPointerCapture(v.pointerId)};e.onpointermove=v=>{if(!on)return;const q=at(v),z=L[L.length-1];if(Math.hypot(q[0]-z[0],q[1]-z[1])<3)return;L.push(q);$('#dl').setAttribute('d','M'+L.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L'))};
  e.onpointerup=e.onpointercancel=()=>{if(!on)return;on=false;const x=L.map(p=>p[0]),y=L.map(p=>p[1]);if(L.length<12||Math.max(...x)-Math.min(...x)<60||Math.max(...y)-Math.min(...y)<60){$('#dl').setAttribute('d','');return}S.dl=enc(L);$('#dl').setAttribute('d',curve(pts(S.dl)));$('#dk').disabled=false}}
@@ -83,8 +87,8 @@ function vChk(){const miss=['m','p'].filter(p=>list(p).length<need());return`<h1
  ${S.takes.length?`<button class="btn" data-a="save">${T('存成一個檔案並傳送','Save as one file and send')}</button>`:''}<button class="btn o" data-a="back">${T('回去補錄','Record more')}</button>
  <p class="hint">${CUST?T('按下後選 LINE 或 Email 傳給我們的聯絡人。請傳原始檔。','Choose e-mail or your messaging app and send the original file to your contact.'):'按下後選 Teams 或 OneDrive，存到 86_異音分析 的「待匯入」，再到電腦匯入。'}</p>
  ${S.saved?`<p class="ok">${T('已產生檔案：','File created: ')}${esc(S.saved)}</p>`:''}`}
-function render(){$('#ttl').textContent=T('對位錄音','Guided recording');$('#ver').textContent=VER;$('#lang').textContent=EN?'中文':'English';$('#lang').hidden=!CUST;document.documentElement.lang=EN?'en':'zh-Hant';$('#app').innerHTML=S.step==='info'?vInfo():S.step==='cam'?vCam():S.step==='draw'?vDraw():vChk();if(S.step==='draw')bindDraw();
- if(S.step==='cam'&&S.cam){const v=S.vid;$('#cam').prepend(v);v.play().catch(()=>{})}const h=$('#hz');if(h)h.onchange=()=>{$('#vfw').hidden=h.value!=='vf'};const w=$('#when');if(w)w.onchange=()=>{read();render()}}
+function render(){$('#ttl').textContent=T('對位錄音','Guided recording');$('#ver').textContent=VER;$('#lang').textContent=EN?'中文':'English';$('#lang').hidden=!CUST;document.documentElement.lang=EN?'en':'zh-Hant';const cam=S.step==='cam';$('#top').hidden=!cam;$('#stage').className=cam?'':'off';$('#app').innerHTML=S.step==='info'?vInfo():cam?camParts():S.step==='draw'?vDraw():vChk();if(S.step==='draw')bindDraw();
+ if(cam&&S.cam){const v=S.vid;if(v.parentNode!==$('#cam'))$('#cam').prepend(v);if(v.paused)v.play().catch(()=>{})}const h=$('#hz');if(h)h.onchange=()=>{$('#vfw').hidden=h.value!=='vf'};const w=$('#when');if(w)w.onchange=()=>{read();render()}}
 function read(){for(const k of Object.keys(D)){const e=document.getElementById(k);if(e)D[k]=e.value.trim()}}
 /* ---- 相機、麥克風 ---- */
 async function open(){const A={echoCancellation:false,noiseSuppression:false,autoGainControl:false},V={facingMode:'environment',width:{ideal:1280},height:{ideal:960}};const AC=window.AudioContext||window.webkitAudioContext;
@@ -120,7 +124,7 @@ const ACT={
   try{if(!S.st)await open();for(const p of['m','p'])S.out[p]=await outFor(p);S.step='cam'}catch(e){S.err=e.message}render();scrollTo(0,0)},
  pos(v){S.pos=v;S.err='';render()},
  async rec(){if(S.busy)return;S.busy=true;S.err='';document.querySelectorAll('button').forEach(b=>b.disabled=true);try{const t=await take();S.takes.push(t);if(t.ph&&!S.out[t.pos]&&!S.ghost[t.pos])S.ghost[t.pos]=await outline(t.ph);const ask=!CUST&&t.ph&&!S.out[t.pos]&&!S.skip;const w=warnOf(t.q);if(w)S.err=w+T('，建議刪掉重錄',': please delete it and record again');if(list(S.pos).length===need()&&list(S.pos==='m'?'p':'m').length<need())S.pos=S.pos==='m'?'p':'m';else if(['m','p'].every(p=>list(p).length>=need())&&!w)S.step='chk';if(ask&&!w){S.dph=t.ph;S.dpos=t.pos;S.step='draw'}}catch(e){S.err=e.message}S.busy=false;render()},
- redraw(){const t=list(S.pos).find(t=>t.ph);if(!t)return;S.dph=t.ph;S.dpos=S.pos;S.step='draw';render();scrollTo(0,0)},
+ redraw(){const ph=snap();if(!ph){S.err='相機還沒準備好，請再按一次';return render()}S.err='';S.dph=ph;S.dpos=S.pos;S.step='draw';render();scrollTo(0,0)},
  async drawok(){if(!S.dl)return;S.out[S.dpos]=S.dl;await setRef('o'+S.dpos,S.dl);S.pos=S.dpos;S.step='cam';render();scrollTo(0,0)},drawno(){S.skip=true;S.step='cam';render();scrollTo(0,0)},
  chk(){S.step='chk';render();scrollTo(0,0)},back(){S.step='cam';render();scrollTo(0,0)},
  play(v){const t=S.takes[v],b=S.ctx.createBuffer(1,t.pcm.length,t.sr),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=t.pcm[i]/32768;if(au)try{au.stop()}catch(e){}au=S.ctx.createBufferSource();au.buffer=b;au.connect(S.ctx.destination);S.ctx.resume();au.start()},
