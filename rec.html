@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>對位錄音</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;background:#eef1f5;color:#1d2733;font-size:16px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #0e7490;outline-offset:2px}
+header{background:#164e63;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}header b{font-size:18px}header small{color:#cfe6ee}header .sp{flex:1}header button{background:none;border:1px solid #8fb3c0;border-radius:6px;color:#fff;min-height:44px;padding:4px 12px}
+main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:21px;margin:0;line-height:1.35}h2{font-size:17px;margin:0}p{margin:0}.hint{color:#51606f;font-size:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#51606f}label>*{font-size:16px;color:#1d2733}
+input,select{border:1px solid #8b99a8;border-radius:6px;padding:8px 10px;background:#fff;min-height:46px;width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{background:#164e63;color:#fff;border:1px solid #164e63;border-radius:8px;min-height:52px;padding:10px 18px;font-weight:700;width:100%}.btn.o{background:#fff;color:#164e63;border-color:#8fb3c0;font-weight:500;min-height:46px}.btn.red{background:#b42318;border-color:#b42318;font-size:18px}.btn:disabled{opacity:.5}
+.warn{background:#fff7e0;border:1px solid #e3c36c;border-radius:6px;padding:10px 14px;font-size:14px}.err{background:#fee2e2;color:#991b1b;border-radius:6px;padding:10px 14px}
+.cam{position:relative;width:100%;aspect-ratio:3/4;background:#26323d;border-radius:8px;overflow:hidden}.cam video,.cam img,.cam svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam img{pointer-events:none}
+.tip{position:absolute;left:10px;right:10px;top:10px;background:#101820dd;color:#fff;border-radius:6px;padding:8px 12px;text-align:center;font-size:15px}
+.cnt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:96px;font-weight:700;text-shadow:0 2px 12px #000;font-variant-numeric:tabular-nums}.cnt small{font-size:20px}
+.lvl{height:12px;border-radius:6px;background:#d5dbe3;overflow:hidden}.lvl i{display:block;height:100%;width:2%;background:#0e7490}.lvl i.hot{background:#b91c1c}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid #8fb3c0;border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;min-height:48px;color:#164e63}.seg button[aria-pressed=true]{background:#164e63;color:#fff;font-weight:700}
+.take{background:#fff;border:1px solid #d9dfe7;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center}.take img,.take .no{width:54px;height:72px;object-fit:cover;border-radius:4px;background:#d5dbe3}.take .row{display:flex;gap:8px;margin-top:6px}.take button{border:1px solid #8fb3c0;border-radius:6px;background:#fff;color:#164e63;min-height:44px;padding:4px 14px;flex:1}.ok{color:#14532d}.bad{color:#991b1b;font-weight:700}
+</style></head><body>
+<header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="app"></main>
+<script>
+const VER='v0.2.0',SEC=15,PRE=3;
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q=new URLSearchParams(location.hash.slice(1)),CUST=Q.get('c')==='1',cl=(v,n)=>String(v||'').replace(/[\u0000-\u001f]/g,'').slice(0,n);
+let EN=Q.get('l')==='en';const T=(z,e)=>EN?e:z;
+const FAMS=['R5','Mink','COBRA','Huckepack','Seco','Panda','Puma','Dolphin','Samos','Fossa'];
+const WHEN=[['after','大保養後試車'],['repair','維修後試車'],['before','進廠，拆解前'],['site','現場異音']];
+const need=()=>CUST?2:5;
+const D={family:cl(Q.get('f'),30),model:cl(Q.get('m'),40),sn:'',ref:cl(Q.get('r'),30),when:CUST?'site':'after',cond:CUST?'unk':'seal',run:CUST?'':'long',hz:CUST?'':'60',vf:'',poles:CUST?'0':'4',phone:''};
+const S={step:'info',pos:'m',takes:[],busy:false,err:'',st:null,ctx:null,ghost:{},cam:false};
+const POS={m:()=>T('馬達側','Motor side'),p:()=>T('泵浦側','Pump side')};
+/* ---- 小資料庫：這支手機的參考照（只存在手機裡） ---- */
+const idb=()=>new Promise((a,b)=>{const r=indexedDB.open('noise_ref',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+const rk=p=>(D.family+'|'+D.model+'|'+p).toLowerCase().replace(/\s+/g,'');
+async function getRef(p){try{const d=await idb();return await new Promise(a=>{const r=d.transaction('p').objectStore('p').get(rk(p));r.onsuccess=()=>a(r.result||'');r.onerror=()=>a('')})}catch(e){return''}}
+async function setRef(p,v){try{const d=await idb();await new Promise(a=>{const t=d.transaction('p','readwrite');v?t.objectStore('p').put(v,rk(p)):t.objectStore('p').delete(rk(p));t.oncomplete=a;t.onerror=a})}catch(e){}}
+/* 參考照 → 輪廓線（白線、透明底） */
+async function outline(url){const im=new Image();im.src=url;await im.decode();const w=300,h=400,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.filter='blur(1.5px)';g.drawImage(im,0,0,w,h);g.filter='none';const d=g.getImageData(0,0,w,h),L=new Float32Array(w*h);for(let i=0;i<L.length;i++)L[i]=.3*d.data[i*4]+.59*d.data[i*4+1]+.11*d.data[i*4+2];
+ const M=new Float32Array(w*h);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,a=L[i-w-1]+2*L[i-1]+L[i+w-1]-L[i-w+1]-2*L[i+1]-L[i+w+1],b=L[i-w-1]+2*L[i-w]+L[i-w+1]-L[i+w-1]-2*L[i+w]-L[i+w+1];M[i]=Math.hypot(a,b)}
+ const s=Float32Array.from(M).sort(),t=Math.max(40,s[Math.floor(s.length*.93)]);for(let i=0;i<M.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=255;d.data[i*4+3]=M[i]>t?235:0}g.putImageData(d,0,0);return c.toDataURL('image/png')}
+const frame=`<svg viewBox="0 0 300 400" aria-hidden="true"><path d="M24 118V84H58M242 84H276V118M276 282V316H242M58 316H24V282" fill="none" stroke="#ffd34d" stroke-width="5" stroke-linecap="round"></path><path d="M150 190V210M140 200H160" stroke="#ffd34d" stroke-width="2.5"></path></svg>`;
+const opt=(L,v)=>L.map(q=>`<option value="${esc(q[0])}"${String(q[0])===String(v)?' selected':''}>${esc(q[1])}</option>`).join('');
+function vInfo(){const fam=[...FAMS];if(D.family&&!fam.some(f=>f.toLowerCase()===D.family.toLowerCase()))fam.unshift(D.family);const cur=fam.find(f=>f.toLowerCase()===D.family.toLowerCase())||'';
+ return`<h1>${T(CUST?'請協助錄下機器的聲音':'機器資料',CUST?'Please record the sound of the machine':'Machine data')}</h1>${CUST?`<p>${T('跟著畫面的框對準機器，錄馬達側和泵浦側，全部約 3 分鐘。錄好後存成一個檔案傳給我們。','Line up the machine with the frame and record the motor side and the pump side. It takes about 3 minutes. Then send us the single file.')}</p>`:''}
+ <div class="two"><label>${T('機種','Series')}<select id="family">${opt([['',T('請選擇','Select')],...fam.map(f=>[f,f])],cur)}</select></label><label>${T('型號','Model')}<input id="model" value="${esc(D.model)}" placeholder="RA 0360 A" autocomplete="off"></label></div>
+ <label>${T('序號（看銘牌）','Serial number (nameplate)')}<input id="sn" value="${esc(D.sn)}" autocomplete="off"></label>
+ ${CUST?'':`<label>工單或訊息單號<input id="ref" value="${esc(D.ref)}" placeholder="WO… 或 FS…" autocomplete="off"></label><label>錄音時機<select id="when">${opt(WHEN,D.when)}</select></label>`}
+ <label>${T('入口狀態','Inlet condition')}<select id="cond">${opt([['seal',T('入口封閉（沒有抽氣）','Inlet closed')],['load',T('正在抽氣','Evacuating the process')],['unk',T('不確定','Not sure')]],D.cond)}</select></label>
+ <label>${T('已經運轉多久','Running time so far')}<select id="run">${opt([['',T('請選擇','Select')],['short',T('15 分鐘以內','Up to 15 minutes')],['mid',T('15 分鐘～2 小時','15 minutes to 2 hours')],['long',T('2 小時以上','More than 2 hours')]],D.run)}</select></label>
+ <div class="two"><label>${T('電源頻率','Supply frequency')}<select id="hz">${opt([['',T('不知道','Not sure')],['50','50 Hz'],['60','60 Hz'],['vf',T('變頻器','Inverter')]],D.hz)}</select></label><label>${T('馬達極數（看銘牌）','Motor poles (nameplate)')}<select id="poles">${opt([['0',T('不知道','Not sure')],['2','2'],['4','4'],['6','6']],D.poles)}</select></label></div>
+ <label id="vfw"${D.hz==='vf'?'':' hidden'}>${T('變頻器目前 Hz','Inverter output Hz')}<input id="vf" type="number" inputmode="decimal" min="5" max="120" value="${esc(D.vf)}"></label>
+ ${CUST?'':`<label>錄音手機<input id="phone" value="${esc(D.phone)}" placeholder="例：iPhone 13 公司機"></label>${['after','repair'].includes(D.when)?'<p class="warn">請在試車尾段、量真空度之前錄。維持平常的試車方式，不要為了錄音讓機器破真空重載。</p>':''}`}
+ <p class="warn">${T('安全提醒：保持距離，手和衣服不要靠近進氣口、聯軸器和風扇。不要為了錄音拆護罩。','Safety: keep your distance. Keep hands and clothing away from the inlet, coupling and fan. Do not remove any guards.')}</p>
+ ${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}<button class="btn" data-a="go">${T('開啟相機，開始對位','Open the camera')}</button><p class="hint">${T('聲音和照片只留在這支手機，不會自動上傳。','Sound and photos stay on this phone. Nothing is uploaded automatically.')}</p>`}
+const list=p=>S.takes.filter(t=>t.pos===p);
+function vCam(){const n=list(S.pos).length,N=need(),g=S.ghost[S.pos];return`<div class="seg" role="group">${['m','p'].map(p=>`<button data-a="pos" data-v="${p}" aria-pressed="${S.pos===p}"${S.busy?' disabled':''}>${POS[p]()} ${list(p).length}/${N}</button>`).join('')}</div>
+ <div class="cam" id="cam">${S.cam?'':`<div class="cnt"><small>${T('沒有相機畫面，只錄聲音','No camera, sound only')}</small></div>`}${g?`<img id="gh" src="${g}" alt="">`:frame}<div class="tip" id="tip">${g?T('讓機器貼齊白色輪廓線','Match the machine to the white outline'):S.pos==='m'?T('從旁邊拍，讓整顆馬達剛好在黃框裡','From the side, fit the whole motor inside the yellow frame'):T('從旁邊拍，讓泵浦本體剛好在黃框裡','From the side, fit the pump body inside the yellow frame')}</div><div class="cnt" id="cnt" hidden></div></div>
+ <div class="lvl" aria-hidden="true"><i id="lv"></i></div>${S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:''}
+ <button class="btn red" data-a="rec" id="rb">${n>=N?T('再錄一段','Record one more'):T('已對齊，錄 '+SEC+' 秒','Lined up, record '+SEC+' s')}</button>
+ <p class="hint">${T('手機直拿、不要放大。錄音時不要說話。不要站在風扇出風處。','Hold the phone upright, no zoom. Please do not talk while recording. Stay out of the fan airflow.')}${n&&n<N?T(' 每段之間先放下手機，再重新對位。',' Lower the phone and line it up again between recordings.'):''}</p>
+ ${!CUST&&S.ref&&S.ref[S.pos]?'<button class="btn o" data-a="noref">清除這個型號的參考照</button>':''}<button class="btn o" data-a="chk"${S.takes.length?'':' disabled'}>${T('檢查並存檔','Check and save')}（${S.takes.length}）</button>`}
+const warnOf=q=>[q.pk<-45?T('聲音太小','Too quiet'):'',q.clip>.05?T('聲音太大、破音','Too loud, distorted'):'',q.gap?T('錄音中斷過','Recording was interrupted'):''].filter(Boolean).join(T('、',', '));
+function vChk(){const miss=['m','p'].filter(p=>list(p).length<need());return`<h1>${T('檢查錄音','Check the recordings')}</h1>${S.takes.map((t,i)=>{const w=warnOf(t.q);return`<div class="take">${t.ph?`<img src="${t.ph}" alt="">`:'<div class="no"></div>'}<div><b>${POS[t.pos]()} ${list(t.pos).indexOf(t)+1}</b>　<span class="${w?'bad':'ok'}">${w||T('可以用','OK')}</span><div class="row"><button data-a="play" data-v="${i}">${T('播放','Play')}</button><button data-a="drop" data-v="${i}">${T('刪除','Delete')}</button></div></div></div>`}).join('')||`<p>${T('還沒有錄音。','No recordings yet.')}</p>`}
+ ${miss.length?`<p class="warn">${T('還缺：','Still missing: ')}${miss.map(p=>POS[p]()+' '+(need()-list(p).length)+T(' 段','')).join(T('、',', '))}${T('。可以先存，但比對會比較不準。','. You can save now, but the comparison will be less reliable.')}</p>`:''}
+ ${S.takes.length?`<button class="btn" data-a="save">${T('存成一個檔案並傳送','Save as one file and send')}</button>`:''}<button class="btn o" data-a="back">${T('回去補錄','Record more')}</button>
+ <p class="hint">${CUST?T('按下後選 LINE 或 Email 傳給我們的聯絡人。請傳原始檔。','Choose e-mail or your messaging app and send the original file to your contact.'):'按下後選 Teams 或 OneDrive，存到 86_異音分析 的「待匯入」，再到電腦匯入。'}</p>
+ ${S.saved?`<p class="ok">${T('已產生檔案：','File created: ')}${esc(S.saved)}</p>`:''}`}
+function render(){$('#ttl').textContent=T('對位錄音','Guided recording');$('#ver').textContent=VER;$('#lang').textContent=EN?'中文':'English';$('#lang').hidden=!CUST;document.documentElement.lang=EN?'en':'zh-Hant';$('#app').innerHTML=S.step==='info'?vInfo():S.step==='cam'?vCam():vChk();
+ if(S.step==='cam'&&S.cam){const v=S.vid;$('#cam').prepend(v);v.play().catch(()=>{})}const h=$('#hz');if(h)h.onchange=()=>{$('#vfw').hidden=h.value!=='vf'};const w=$('#when');if(w)w.onchange=()=>{read();render()}}
+function read(){for(const k of Object.keys(D)){const e=document.getElementById(k);if(e)D[k]=e.value.trim()}}
+/* ---- 相機、麥克風 ---- */
+async function open(){const A={echoCancellation:false,noiseSuppression:false,autoGainControl:false},V={facingMode:'environment',width:{ideal:1280},height:{ideal:960}};const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error(T('這個瀏覽器不能錄音。請用 iPhone 的 Safari 或 Android 的 Chrome 開啟。','This browser cannot record. Please open the page in Safari (iPhone) or Chrome (Android).'));
+ S.ctx=new AC();S.ctx.resume().catch(()=>{});let st;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:A,video:V});S.cam=true}catch(e){try{st=await navigator.mediaDevices.getUserMedia({audio:A});S.cam=false}catch(f){S.ctx.close();throw new Error(f.name==='NotAllowedError'?T('沒有麥克風或相機權限。請在瀏覽器設定允許後再試；如果是從 LINE 開啟，請改用 Safari 或 Chrome。','Camera or microphone permission is off. Allow it in the browser settings, or open this page in Safari or Chrome.'):T('無法開啟麥克風','Cannot open the microphone')+'（'+f.name+'）')}}
+ S.st=st;if(S.cam){const v=S.vid=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.srcObject=st}
+ const tr=st.getAudioTracks()[0],g=tr.getSettings?tr.getSettings():{},o=k=>g[k]===false?'off':g[k]===true?'on':'?';S.set={ec:o('echoCancellation'),ns:o('noiseSuppression'),agc:o('autoGainControl')};
+ tr.onended=()=>{if(S.job)S.job.stop(T('麥克風被中斷，請重錄','The microphone was interrupted, please record again'))};
+ const src=S.ctx.createMediaStreamSource(st),pr=S.ctx.createScriptProcessor(4096,2,1),z=S.ctx.createGain();z.gain.value=0;src.connect(pr);pr.connect(z);z.connect(S.ctx.destination);S.pr=pr;
+ pr.onaudioprocess=e=>{const a=e.inputBuffer.getChannelData(0),b=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):a;let pk=0;for(let i=0;i<a.length;i++)pk=Math.max(pk,Math.abs(a[i]),Math.abs(b[i]));const l=$('#lv');if(l){l.style.width=Math.max(2,Math.min(100,(20*Math.log10(pk+1e-9)+60)/60*100))+'%';l.className=pk>.98?'hot':''}if(S.job)S.job.feed(a,b)}}
+function close(){if(S.st)S.st.getTracks().forEach(t=>t.stop());if(S.pr)S.pr.onaudioprocess=null;if(S.ctx)S.ctx.close().catch(()=>{});S.st=S.ctx=S.pr=null}
+function snap(){if(!S.cam||!S.vid.videoWidth)return'';const v=S.vid,w=v.videoWidth,h=v.videoHeight,r=Math.min(w/3,h/4),c=document.createElement('canvas');c.width=480;c.height=640;c.getContext('2d').drawImage(v,(w-r*3)/2,(h-r*4)/2,r*3,r*4,0,0,480,640);return c.toDataURL('image/jpeg',.72)}
+function take(){return new Promise((res,rej)=>{const sr=S.ctx.sampleRate,want=SEC*sr,pre=PRE*sr,A=new Float32Array(want),B=new Float32Array(want);let seen=0,n=0,t0=0,last=Date.now(),ph='';const c=$('#cnt');c.hidden=false;
+ const show=(a,b)=>{c.innerHTML='';c.append(String(a));const s=document.createElement('small');s.textContent=b;c.append(s)};show(PRE,T('準備','Ready'));
+ const hid=()=>{if(document.hidden)end(null,T('錄音時切換了畫面，請重錄','The screen was switched while recording, please record again'))},wd=setInterval(()=>{if(Date.now()-last>5000)end(null,T('麥克風沒有聲音進來，請重新整理','No sound from the microphone, please reload'))},1000);
+ const end=(v,er)=>{if(!S.job)return;S.job=null;clearInterval(wd);document.removeEventListener('visibilitychange',hid);er?rej(new Error(er)):res(v)};document.addEventListener('visibilitychange',hid);
+ S.job={stop:m=>end(null,m),feed(a,b){last=Date.now();if(seen<pre){seen+=a.length;show(Math.max(1,Math.ceil((pre-seen)/sr)),T('準備','Ready'));if(seen>=pre){t0=performance.now();ph=snap();show(SEC,T('錄音中','Recording'))}return}
+  const k=Math.min(a.length,want-n);A.set(a.subarray(0,k),n);B.set(b.subarray(0,k),n);n+=k;show(Math.ceil((want-n)/sr),T('錄音中','Recording'));if(n<want)return;const el=(performance.now()-t0)/1000,rm=x=>{let q=0;for(const v of x)q+=v*v;return q},x=rm(B)>rm(A)*2.25?B:A,I=new Int16Array(want);let mx=0,cp=0;for(let i=0;i<want;i++){const w=Math.abs(x[i]);if(w>mx)mx=w;if(w>.985)cp++;I[i]=Math.max(-32768,Math.min(32767,Math.round(x[i]*32767)))}
+  end({pos:S.pos,pcm:I,sr,ph,q:{pk:+(20*Math.log10(mx+1e-9)).toFixed(0),clip:+(cp/want*100).toFixed(2),gap:el>SEC*1.06+.3}})}}})}
+/* ---- 一個 WAV 檔：所有段落接在一起，後面附資料（nzmd） ---- */
+function pack(){const T0=S.takes,sr=T0[0].sr,n=T0.reduce((a,t)=>a+t.pcm.length,0);let o=0;const meta={app:'noise-rec',v:1,ver:VER,cust:CUST,at:new Date().toISOString(),...D,sr,set:S.set,takes:T0.map(t=>{const r={pos:t.pos,a:o,n:t.pcm.length,q:t.q,ph:t.ph};o+=t.pcm.length;return r})};
+ let j=new TextEncoder().encode(JSON.stringify(meta));const pad=j.length&1,L=44+n*2+8+j.length+pad,b=new DataView(new ArrayBuffer(L)),t=(p,q)=>{for(let i=0;i<q.length;i++)b.setUint8(p+i,q.charCodeAt(i))};
+ t(0,'RIFF');b.setUint32(4,L-8,true);t(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);t(36,'data');b.setUint32(40,n*2,true);let p=44;for(const k of T0){new Int16Array(b.buffer,p,k.pcm.length).set(k.pcm);p+=k.pcm.length*2}
+ t(p,'nzmd');b.setUint32(p+4,j.length,true);new Uint8Array(b.buffer,p+8,j.length).set(j);
+ const d=new Date(),z=x=>String(x).padStart(2,'0'),nm=['對位錄音',D.family,D.model,D.sn||D.ref,d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_-]+/gu,'')+'.wav';return new File([b.buffer],nm,{type:'audio/wav'})}
+async function send(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){await navigator.share({files:[f],title:f.name});return true}}catch(e){if(e.name==='AbortError')return false}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true}
+let au=null;
+const ACT={
+ async go(){read();S.err='';if(!D.family)S.err=T('請選機種。','Please select the series.');else if(!CUST&&!D.model)S.err='請填型號。';else if(!CUST&&!+D.poles)S.err='請填馬達極數（看銘牌）。';else if(!CUST&&!D.hz)S.err='請選電源頻率。';else if(D.hz==='vf'&&!(+D.vf>=5&&+D.vf<=120))S.err=T('請填變頻器目前的 Hz（5～120）。','Please enter the inverter output (5 to 120 Hz).');else if(!CUST&&!D.run)S.err='請選已經運轉多久。';if(S.err)return render();
+  if(!CUST)try{localStorage.setItem('noise_phone',D.phone)}catch(e){}
+  try{if(!S.st)await open();S.ref={};if(!CUST)for(const p of['m','p']){const r=await getRef(p);if(r){S.ref[p]=1;S.ghost[p]=await outline(r)}}S.step='cam'}catch(e){S.err=e.message}render();scrollTo(0,0)},
+ pos(v){S.pos=v;S.err='';render()},
+ async rec(){if(S.busy)return;S.busy=true;S.err='';document.querySelectorAll('button').forEach(b=>b.disabled=true);try{const t=await take();S.takes.push(t);if(t.ph&&!S.ghost[t.pos]){S.ghost[t.pos]=await outline(t.ph);if(!CUST&&D.model){await setRef(t.pos,t.ph);S.ref[t.pos]=1}}const w=warnOf(t.q);if(w)S.err=w+T('，建議刪掉重錄',': please delete it and record again');if(list(S.pos).length===need()&&list(S.pos==='m'?'p':'m').length<need())S.pos=S.pos==='m'?'p':'m';else if(['m','p'].every(p=>list(p).length>=need())&&!w)S.step='chk'}catch(e){S.err=e.message}S.busy=false;render()},
+ async noref(){if(!confirm('清除後，下一段的照片會變成新的參考照。要清除嗎？'))return;await setRef(S.pos,'');delete S.ref[S.pos];delete S.ghost[S.pos];render()},
+ chk(){S.step='chk';render();scrollTo(0,0)},back(){S.step='cam';render();scrollTo(0,0)},
+ play(v){const t=S.takes[v],b=S.ctx.createBuffer(1,t.pcm.length,t.sr),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=t.pcm[i]/32768;if(au)try{au.stop()}catch(e){}au=S.ctx.createBufferSource();au.buffer=b;au.connect(S.ctx.destination);S.ctx.resume();au.start()},
+ drop(v){S.takes.splice(+v,1);render()},
+ async save(){if(au)try{au.stop()}catch(e){}const f=pack();if(await send(f)){S.saved=f.name;S.done=S.takes.length;render()}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](b.dataset.v)});
+$('#lang').onclick=()=>{if(S.busy)return;if(S.step==='info')read();EN=!EN;render()};
+addEventListener('beforeunload',e=>{if(S.takes.length&&S.done!==S.takes.length)e.preventDefault()});
+try{D.phone=localStorage.getItem('noise_phone')||''}catch(e){}
+render();
+</script></body></html>
