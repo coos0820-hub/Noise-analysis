@@ -25,7 +25,7 @@ input,select{border:1px solid #8b99a8;border-radius:6px;padding:8px 10px;backgro
 </style></head><body>
 <header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="top" hidden></main><div id="stage" class="off"><div class="cam" id="cam"><div id="ov"></div></div></div><main id="app"></main>
 <script>
-const VER='v0.2.2',SEC=15,PRE=3;
+const VER='v0.2.3',SEC=15,PRE=3;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.hash.slice(1)),CUST=Q.get('c')==='1',cl=(v,n)=>String(v||'').replace(/[\u0000-\u001f]/g,'').slice(0,n);
 let EN=Q.get('l')==='en';const T=(z,e)=>EN?e:z;
@@ -37,7 +37,7 @@ const S={step:'info',pos:'m',takes:[],out:{},busy:false,err:'',st:null,ctx:null,
 const POS={m:()=>T('馬達側','Motor side'),p:()=>T('泵浦側','Pump side')};
 /* ---- 外形框：每點 4 位數（x、y 各 00～99，佔畫面的百分比），24～60 點，封閉曲線 ---- */
 const okOut=v=>/^(\d{4}){12,60}$/.test(v||'')?v:'',mk=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
-const RA63='075109450940103416312329302637254427522959316633743481338931923493409546965195579363936887728072727465775877527444733772297221721371086707610456';/* Coos 12/30 手描；兩側先共用 */
+const RA63='073312321630202924282928332838284230463051315429573161326533703372317629802985318633863691379340934393469550945393569260896285638165776773697172677362725872557450734871437039693469306825682167166711660765076206590456055207500747074307400736';/* 依 RA 0063 F 照片的實際外緣；只適用這個角度，放泵浦側 */
 const built=()=>D.family.toLowerCase()==='r5'&&/^(r[a-d])?0?63[a-z]?$/.test(mk(D.model).replace(/0063/,'63'))?RA63:'';
 const pts=v=>v.match(/\d{4}/g).map(q=>[+q.slice(0,2)*3+1.5,+q.slice(2)*4+2]);
 const curve=P=>{const n=P.length,m=(a,b)=>((a[0]+b[0])/2).toFixed(1)+' '+((a[1]+b[1])/2).toFixed(1);let d='M'+m(P[n-1],P[0]);for(let i=0;i<n;i++)d+='Q'+P[i][0].toFixed(1)+' '+P[i][1].toFixed(1)+' '+m(P[i],P[(i+1)%n]);return d+'Z'};
@@ -47,7 +47,7 @@ function enc(L){const q=[...L,L[0]],d=[0];for(let i=1;i<q.length;i++)d.push(d[i-
 /* ---- 小資料庫：這支手機的參考照（只存在手機裡） ---- */
 const idb=()=>new Promise((a,b)=>{const r=indexedDB.open('noise_ref',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 const rk=p=>(D.family+'|'+D.model+'|'+p).toLowerCase().replace(/\s+/g,'');
-async function outFor(p){return okOut(Q.get('o'+p))||okOut(await getRef('o'+p))||built()}
+async function outFor(p){return okOut(Q.get('o'+p))||okOut(await getRef('o'+p))||(p==='p'?built():'')}
 async function getRef(p){try{const d=await idb();return await new Promise(a=>{const r=d.transaction('p').objectStore('p').get(rk(p));r.onsuccess=()=>a(r.result||'');r.onerror=()=>a('')})}catch(e){return''}}
 async function setRef(p,v){try{const d=await idb();await new Promise(a=>{const t=d.transaction('p','readwrite');v?t.objectStore('p').put(v,rk(p)):t.objectStore('p').delete(rk(p));t.oncomplete=a;t.onerror=a})}catch(e){}}
 /* 參考照 → 輪廓線（白線、透明底） */
