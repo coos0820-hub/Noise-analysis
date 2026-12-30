@@ -312,7 +312,7 @@ function charts(P,R){const n=Math.min(600,P.tl.length),k=P.tl.length/n,tl=[];for
  const hs=['tone','gear'].includes(R.type)?(()=>{const N=8192,A=new Float64Array(N/2);let c2=0;for(let i=Math.floor(R.seg[0]*FS);i+N<=Math.min(P.x.length,R.seg[1]*FS);i+=N/2){const q=spec(P.x.subarray(i,i+N),FS,1).a;for(let k=0;k<A.length;k++)A[k]+=q[k]**2;c2++}const o=[];for(let i=0;i<240;i++){const f0=300*Math.pow(10000/300,i/240),f1=300*Math.pow(10000/300,(i+1)/240);let m=0;for(let k=Math.round(f0*N/FS);k<=Math.max(Math.round(f0*N/FS),Math.floor(f1*N/FS));k++)m=Math.max(m,A[k]);o.push(+(10*Math.log10(m/Math.max(1,c2)+1e-16)).toFixed(1))}return o})():undefined;
  return{tl,hs,zoom:{a:+best.toFixed(3),w:+W.toFixed(3),p:zo.map(v=>+(v/(pk||1)).toFixed(3)),pk:+(pi/EFS).toFixed(4)},sp:sp(R.seg[0],R.seg[1]),sb:R.base?sp(R.base[0],R.base[1]):null}}
 /* ---------- 共用工具（同消防、線上 SOP） ---------- */
-const APPVER='v0.2.3';
+const APPVER='v0.2.4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');

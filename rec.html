@@ -15,17 +15,17 @@ input,select{border:1px solid #8b99a8;border-radius:6px;padding:8px 10px;backgro
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .btn{background:#164e63;color:#fff;border:1px solid #164e63;border-radius:8px;min-height:52px;padding:10px 18px;font-weight:700;width:100%}.btn.o{background:#fff;color:#164e63;border-color:#8fb3c0;font-weight:500;min-height:46px}.btn.red{background:#b42318;border-color:#b42318;font-size:18px}.btn:disabled{opacity:.5}
 .warn{background:#fff7e0;border:1px solid #e3c36c;border-radius:6px;padding:10px 14px;font-size:14px}.err{background:#fee2e2;color:#991b1b;border-radius:6px;padding:10px 14px}
-.cam{position:relative;width:100%;aspect-ratio:3/4;background:#26323d;border-radius:8px;overflow:hidden}.cam video,.cam img,.cam svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam img{pointer-events:none}
-.cam video{max-width:none}#stage{max-width:520px;margin:0 auto;padding:0 16px}#stage.off{position:absolute;left:-9999px;top:0;width:360px;visibility:hidden}#top{padding-bottom:14px}#ov{position:absolute;inset:0}
+.cam{position:relative;width:100%;aspect-ratio:3/4;background:#26323d;border-radius:8px;overflow:hidden}.cam canvas,.cam img,.cam svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam img{pointer-events:none}
+.cam video{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01}#stage{max-width:520px;margin:0 auto;padding:0 16px}#stage.off{position:absolute;left:-9999px;top:0;width:360px;visibility:hidden}#top{padding-bottom:14px}#ov{position:absolute;inset:0}
 .tip{position:absolute;left:10px;right:10px;top:10px;background:#101820dd;color:#fff;border-radius:6px;padding:8px 12px;text-align:center;font-size:15px}
 .cnt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:96px;font-weight:700;text-shadow:0 2px 12px #000;font-variant-numeric:tabular-nums}.cnt small{font-size:20px}
 .lvl{height:12px;border-radius:6px;background:#d5dbe3;overflow:hidden}.lvl i{display:block;height:100%;width:2%;background:#0e7490}.lvl i.hot{background:#b91c1c}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid #8fb3c0;border-radius:8px;overflow:hidden}.seg button{border:0;background:#fff;min-height:48px;color:#164e63}.seg button[aria-pressed=true]{background:#164e63;color:#fff;font-weight:700}
 .take{background:#fff;border:1px solid #d9dfe7;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center}.take img,.take .no{width:54px;height:72px;object-fit:cover;border-radius:4px;background:#d5dbe3}.take .row{display:flex;gap:8px;margin-top:6px}.take button{border:1px solid #8fb3c0;border-radius:6px;background:#fff;color:#164e63;min-height:44px;padding:4px 14px;flex:1}.ok{color:#14532d}.bad{color:#991b1b;font-weight:700}
 </style></head><body>
-<header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="top" hidden></main><div id="stage" class="off"><div class="cam" id="cam"><div id="ov"></div></div></div><main id="app"></main>
+<header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="top" hidden></main><div id="stage" class="off"><div class="cam" id="cam"><canvas id="cv" width="720" height="960"></canvas><div id="ov"></div></div></div><main id="app"></main>
 <script>
-const VER='v0.2.3',SEC=15,PRE=3;
+const VER='v0.2.4',SEC=15,PRE=3;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.hash.slice(1)),CUST=Q.get('c')==='1',cl=(v,n)=>String(v||'').replace(/[\u0000-\u001f]/g,'').slice(0,n);
 let EN=Q.get('l')==='en';const T=(z,e)=>EN?e:z;
@@ -101,7 +101,10 @@ async function open(){const A={echoCancellation:false,noiseSuppression:false,aut
  const src=S.ctx.createMediaStreamSource(st),pr=S.ctx.createScriptProcessor(4096,2,1),z=S.ctx.createGain();z.gain.value=0;src.connect(pr);pr.connect(z);z.connect(S.ctx.destination);S.pr=pr;
  pr.onaudioprocess=e=>{const a=e.inputBuffer.getChannelData(0),b=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):a;let pk=0;for(let i=0;i<a.length;i++)pk=Math.max(pk,Math.abs(a[i]),Math.abs(b[i]));const l=$('#lv');if(l){l.style.width=Math.max(2,Math.min(100,(20*Math.log10(pk+1e-9)+60)/60*100))+'%';l.className=pk>.98?'hot':''}if(S.job)S.job.feed(a,b)}}
 function close(){if(S.st)S.st.getTracks().forEach(t=>t.stop());if(S.pr)S.pr.onaudioprocess=null;if(S.ctx)S.ctx.close().catch(()=>{});S.st=S.ctx=S.pr=null}
-function snap(){if(!S.cam||!S.vid.videoWidth)return'';const v=S.vid,w=v.videoWidth,h=v.videoHeight,r=Math.min(w/3,h/4),c=document.createElement('canvas');c.width=480;c.height=640;c.getContext('2d').drawImage(v,(w-r*3)/2,(h-r*4)/2,r*3,r*4,0,0,480,640);return c.toDataURL('image/jpeg',.72)}
+/* iPhone 切換畫面後會把 <video> 畫小，所以畫面改用畫布逐格畫，<video> 只當來源 */
+function cover(c,v){const w=v.videoWidth,h=v.videoHeight,r=Math.min(w/3,h/4);c.getContext('2d').drawImage(v,(w-r*3)/2,(h-r*4)/2,r*3,r*4,0,0,c.width,c.height)}
+let lastF=0;function loop(t){requestAnimationFrame(loop);if(S.step!=='cam'||!S.cam||!S.st||t-lastF<30)return;lastF=t;const v=S.vid;if(v.videoWidth&&v.readyState>1)cover($('#cv'),v)}requestAnimationFrame(loop);
+function snap(){if(!S.cam||!S.vid.videoWidth)return'';const c=document.createElement('canvas');c.width=480;c.height=640;cover(c,S.vid);return c.toDataURL('image/jpeg',.72)}
 function take(){return new Promise((res,rej)=>{const sr=S.ctx.sampleRate,want=SEC*sr,pre=PRE*sr,A=new Float32Array(want),B=new Float32Array(want);let seen=0,n=0,t0=0,last=Date.now(),ph='';const c=$('#cnt');c.hidden=false;
  const show=(a,b)=>{c.innerHTML='';c.append(String(a));const s=document.createElement('small');s.textContent=b;c.append(s)};show(PRE,T('準備','Ready'));
  const hid=()=>{if(document.hidden)end(null,T('錄音時切換了畫面，請重錄','The screen was switched while recording, please record again'))},wd=setInterval(()=>{if(Date.now()-last>5000)end(null,T('麥克風沒有聲音進來，請重新整理','No sound from the microphone, please reload'))},1000);
