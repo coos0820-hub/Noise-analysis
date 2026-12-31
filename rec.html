@@ -28,14 +28,16 @@ input,select{border:1px solid #8b99a8;border-radius:6px;padding:8px 10px;backgro
 </style></head><body>
 <header><b id="ttl"></b><small id="ver"></small><span class="sp"></span><button id="lang"></button></header><main id="top" hidden></main><div id="stage" class="off"><div class="cam" id="cam"><canvas id="cv" width="720" height="960"></canvas><div id="ov"></div></div></div><main id="app"></main>
 <script>
-const VER='v0.3.1',SEC=8,PRE=3;
+const VER='v0.4.0',SEC=8,PRE=3;
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.hash.slice(1)),CUST=Q.get('c')==='1',cl=(v,n)=>String(v||'').replace(/[\u0000-\u001f]/g,'').slice(0,n);
 let EN=Q.get('l')==='en';const T=(z,e)=>EN?e:z;
 const FAMS=['R5','Mink','COBRA','Huckepack','Seco','Panda','Puma','Dolphin','Samos','Fossa'];
 const WHEN=[['after','大保養後試車'],['repair','維修後試車'],['before','進廠，拆解前'],['site','現場異音']];
 const need=()=>3;
-const D={family:cl(Q.get('f'),30),model:cl(Q.get('m'),40),sn:'',ref:cl(Q.get('r'),30),when:CUST?'site':'after',cond:CUST?'unk':'seal',run:CUST?'':'long',hz:CUST?'':'60',vf:'',poles:CUST?'0':'4',phone:''};
+const D={family:cl(Q.get('f'),30),model:cl(Q.get('m'),40),sn:'',ref:cl(Q.get('r'),30),when:CUST?'site':'after',cond:CUST?'unk':'seal',run:CUST?'':'long',hz:CUST?'':'60',vf:'',poles:CUST?'0':'4',phone:'',co:'',say:''};
+/* v0.4.0 通用連結（沒有案號）：第一次回報的客戶，要填公司名稱才分得出是誰的錄音 */
+const NEW=CUST&&!D.ref;
 const S={step:'info',pos:'m',takes:[],out:{},busy:false,err:'',st:null,ctx:null,ghost:{},cam:false};
 const POS={m:()=>T('馬達側','Motor side'),p:()=>T('泵浦側','Pump side')};
 /* ---- 外形框：每點 4 位數（x、y 各 00～99，佔畫面的百分比），12～60 點，封閉曲線。順序：正式外形線 → 連結帶來的 ---- */
@@ -57,8 +59,10 @@ const frame=`<svg viewBox="0 0 300 400" aria-hidden="true"><path d="M24 118V84H5
 const opt=(L,v)=>L.map(q=>`<option value="${esc(q[0])}"${String(q[0])===String(v)?' selected':''}>${esc(q[1])}</option>`).join('');
 function vInfo(){const fam=[...FAMS];if(D.family&&!fam.some(f=>f.toLowerCase()===D.family.toLowerCase()))fam.unshift(D.family);const cur=fam.find(f=>f.toLowerCase()===D.family.toLowerCase())||'';
  return`<h1>${T(CUST?'請協助錄下機器的聲音':'機器資料',CUST?'Please record the sound of the machine':'Machine data')}</h1>${CUST?`<p>${T('跟著畫面的框對準機器，錄馬達側和泵浦側，每側 3 段，全部約 2 分鐘。錄好後存成一個檔案傳給我們。','Line up the machine with the frame and record the motor side and the pump side. 3 takes on each side, about 2 minutes in total. Then send us the single file.')}</p>`:''}
+ ${NEW?`<label>${T('公司名稱','Company')}<input id="co" value="${esc(D.co)}" maxlength="60" autocomplete="organization"></label>`:''}
  <div class="two"><label>${T('機種','Series')}<select id="family">${opt([['',T('請選擇','Select')],...fam.map(f=>[f,f])],cur)}</select></label><label>${T('型號','Model')}<input id="model" value="${esc(D.model)}" placeholder="RA 0360 A" autocomplete="off"></label></div>
  <label>${T('序號（看銘牌）','Serial number (nameplate)')}<input id="sn" value="${esc(D.sn)}" autocomplete="off"></label>
+ ${NEW?`<label>${T('狀況描述（選填）','What did you notice? (optional)')}<input id="say" value="${esc(D.say)}" maxlength="200" placeholder="${esc(T('例：昨天開始有喀喀聲','e.g. clicking noise since yesterday'))}" autocomplete="off"></label>`:''}
  ${CUST?'':`<label>工單或訊息單號<input id="ref" value="${esc(D.ref)}" placeholder="WO… 或 FS…" autocomplete="off"></label><label>錄音時機<select id="when">${opt(WHEN,D.when)}</select></label>`}
  <label>${T('入口狀態','Inlet condition')}<select id="cond">${opt([['seal',T('入口封閉（沒有抽氣）','Inlet closed')],['load',T('正在抽氣','Evacuating the process')],['unk',T('不確定','Not sure')]],D.cond)}</select></label>
  <label>${T('已經運轉多久','Running time so far')}<select id="run">${opt([['',T('請選擇','Select')],['short',T('15 分鐘以內','Up to 15 minutes')],['mid',T('15 分鐘～2 小時','15 minutes to 2 hours')],['long',T('2 小時以上','More than 2 hours')]],D.run)}</select></label>
@@ -111,12 +115,12 @@ function pack(){const T0=S.takes,sr=T0[0].sr,n=T0.reduce((a,t)=>a+t.pcm.length,0
  let j=new TextEncoder().encode(JSON.stringify(meta));const pad=j.length&1,L=44+n*2+8+j.length+pad,b=new DataView(new ArrayBuffer(L)),t=(p,q)=>{for(let i=0;i<q.length;i++)b.setUint8(p+i,q.charCodeAt(i))};
  t(0,'RIFF');b.setUint32(4,L-8,true);t(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);t(36,'data');b.setUint32(40,n*2,true);let p=44;for(const k of T0){new Int16Array(b.buffer,p,k.pcm.length).set(k.pcm);p+=k.pcm.length*2}
  t(p,'nzmd');b.setUint32(p+4,j.length,true);new Uint8Array(b.buffer,p+8,j.length).set(j);
- const d=new Date(),z=x=>String(x).padStart(2,'0'),nm=['對位錄音',D.family,D.model,D.sn||D.ref,d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_-]+/gu,'')+'.wav';return new File([b.buffer],nm,{type:'audio/wav'})}
+ const d=new Date(),z=x=>String(x).padStart(2,'0'),nm=['對位錄音',D.co,D.family,D.model,D.sn||D.ref,d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes())].filter(Boolean).join('_').replace(/[^\p{L}\p{N}_-]+/gu,'')+'.wav';return new File([b.buffer],nm,{type:'audio/wav'})}
 async function send(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(pointer:coarse)').matches){await navigator.share({files:[f],title:f.name});return true}}catch(e){if(e.name==='AbortError')return false}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true}
 let au=null;
 const ACT={
- async go(){read();S.err='';if(!D.family)S.err=T('請選機種。','Please select the series.');else if(!CUST&&!D.model)S.err='請填型號。';else if(!CUST&&!+D.poles)S.err='請填馬達極數（看銘牌）。';else if(!CUST&&!D.hz)S.err='請選電源頻率。';else if(D.hz==='vf'&&!(+D.vf>=5&&+D.vf<=120))S.err=T('請填變頻器目前的 Hz（5～120）。','Please enter the inverter output (5 to 120 Hz).');else if(!CUST&&!D.run)S.err='請選已經運轉多久。';if(S.err)return render();
+ async go(){read();S.err='';if(NEW&&!D.co)S.err=T('請填公司名稱。','Please enter your company name.');else if(!D.family)S.err=T('請選機種。','Please select the series.');else if(!CUST&&!D.model)S.err='請填型號。';else if(!CUST&&!+D.poles)S.err='請填馬達極數（看銘牌）。';else if(!CUST&&!D.hz)S.err='請選電源頻率。';else if(D.hz==='vf'&&!(+D.vf>=5&&+D.vf<=120))S.err=T('請填變頻器目前的 Hz（5～120）。','Please enter the inverter output (5 to 120 Hz).');else if(!CUST&&!D.run)S.err='請選已經運轉多久。';if(S.err)return render();
   if(!CUST)try{localStorage.setItem('noise_phone',D.phone)}catch(e){}
   try{if(!S.st)await open();const gk=mk(D.family+D.model);if(S.gk!==gk){S.gk=gk;S.ghost={}}for(const p of['m','p'])S.out[p]=await outFor(p);S.step='cam'}catch(e){S.err=e.message}render();scrollTo(0,0)},
  pos(v){S.pos=v;S.err='';render()},
